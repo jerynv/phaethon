@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isNotFound, writeJsonAtomic } from "../core/fsx.ts";
 import { vaultStateDir } from "../core/vault.ts";
+import { isDevChannel } from "../env.ts";
 
 /**
  * Vault preferences, `<vault>/.phaethon/settings.json`. Preferences only:
@@ -15,7 +16,7 @@ export type Backend = "phaethon" | "claude-cli" | "codex-cli" | "gemini-cli";
 export const BACKENDS: readonly Backend[] = ["phaethon", "claude-cli", "codex-cli", "gemini-cli"];
 
 export type VaultSettings = {
-  /** Opt-in per-vault `CLAUDE_CONFIG_DIR`. Hand-edit only. */
+  /** Per-vault `CLAUDE_CONFIG_DIR`. Defaults on in Phaethon Dev. */
   isolateClaudeConfig: boolean;
   backend: Backend;
   /** Raw JSON, checked where it is read (agent instances). */
@@ -54,12 +55,12 @@ export type VaultSettings = {
 };
 
 export const DEFAULT_SETTINGS: Readonly<VaultSettings> = Object.freeze({
-  isolateClaudeConfig: false,
+  isolateClaudeConfig: isDevChannel(),
   backend: "phaethon",
   model: null,
   effort: null,
   provider: null,
-  autoFallback: true,
+  autoFallback: false,
   school: null,
 });
 
@@ -80,39 +81,24 @@ function optString(value: unknown): string | null | undefined {
 
 const RAW_KEYS = ["agentInstances", "activeAgentInstances", "providerModels", "providerUrls", "appearance", "lastModel", "allowWrites", "memory", "digest", "notifications", "background", "lms"] as const;
 
-let settingsCache: { file: string; mtimeMs: number; size: number; value: VaultSettings } | undefined;
+let settingsCache: { file: string; text: string; value: VaultSettings } | undefined;
 
 /** Every setting, with defaults for missing or wrongly typed fields. Never throws. */
 export function readSettings(): VaultSettings {
   const out: VaultSettings = { ...DEFAULT_SETTINGS };
   const file = settingsFile();
-  let st: fs.Stats;
-  try {
-    st = fs.statSync(file);
-  } catch {
-    if (settingsCache?.file === file) settingsCache = undefined;
-    return out;
-  }
-  if (
-    settingsCache &&
-    settingsCache.file === file &&
-    settingsCache.mtimeMs === st.mtimeMs &&
-    settingsCache.size === st.size &&
-    Date.now() - st.mtimeMs > 50
-  ) {
-    return { ...settingsCache.value };
-  }
   let text: string;
   try {
     text = fs.readFileSync(file, "utf8");
   } catch {
+    if (settingsCache?.file === file) settingsCache = undefined;
     return out;
   }
+  if (settingsCache?.file === file && settingsCache.text === text) return { ...settingsCache.value };
   // Token names before the rename, anywhere in the file (as the Rust core did); not written back.
-  text = text.replaceAll('"--st-', '"--ph-');
   let doc: unknown;
   try {
-    doc = JSON.parse(text);
+    doc = JSON.parse(text.replaceAll('"--st-', '"--ph-'));
   } catch {
     return out;
   }
@@ -124,7 +110,7 @@ export function readSettings(): VaultSettings {
   for (const key of ["model", "effort", "provider", "school"] as const) out[key] = optString(o[key]) ?? null;
   // serde's Option<Value> reads JSON null as absent.
   for (const key of RAW_KEYS) if (o[key] !== undefined && o[key] !== null) out[key] = o[key];
-  settingsCache = { file, mtimeMs: st.mtimeMs, size: st.size, value: out };
+  settingsCache = { file, text, value: out };
   return { ...out };
 }
 

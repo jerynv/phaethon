@@ -18,6 +18,52 @@ import { isDevChannel } from "@/lib/platform";
 export const DEFAULT_TELEMETRY_CHOICES: TelemetryChoices = { usage: true, diagnostics: true, reports: true, traces: true };
 const ALL_ON = DEFAULT_TELEMETRY_CHOICES;
 
+/**
+ * Set when the person continues past onboarding's notice ("By continuing, you
+ * agree to your privacy choices"), kept on this computer. A save that failed
+ * then is retried quietly after onboarding, never asked again as a page.
+ */
+const AGREED = "phaethon.privacyAgreed";
+
+export function rememberPrivacyAgreed(): void {
+  try {
+    localStorage.setItem(AGREED, "1");
+  } catch {
+    // The quiet retry below then waits for the next launch's onboarding.
+  }
+}
+
+function privacyAgreed(): boolean {
+  try {
+    return localStorage.getItem(AGREED) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the defaults the person agreed to in onboarding if no choice is saved yet, retrying while the core can't. */
+function useSaveAgreed(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = async (n: number) => {
+      try {
+        // A choice saved meanwhile (Settings › Privacy, the onboarding dialog) stands.
+        if (!(await api.telemetry()).configured) await api.saveTelemetry(ALL_ON);
+      } catch {
+        // Nothing is sent until a save succeeds; try again in 2, 4, 8… seconds, up to a minute apart.
+        if (!stopped) timer = setTimeout(() => void attempt(n + 1), Math.min(60_000, 2_000 * 2 ** n));
+      }
+    };
+    void attempt(0);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [enabled]);
+}
+
 const choicesOf = (s: TelemetrySettings): TelemetryChoices =>
   Object.fromEntries(TELEMETRY_CATEGORIES.map((c) => [c, s[c]])) as TelemetryChoices;
 
@@ -156,13 +202,29 @@ export function OnboardingPrivacyNotice({ onSaved }: { onSaved?: () => void }) {
 
 /**
  * Installs that finished onboarding before telemetry existed make the same
- * first choice before the app opens.
+ * first choice before the app opens. Anyone who went through onboarding since
+ * already agreed under its Get started button, so they never see this page,
+ * even when saving that choice failed (it is saved quietly instead).
  */
 export function TelemetryGate({ children }: { children: ReactNode }) {
+  // Phaethon Dev has no collector: there's nothing to choose before it opens.
+  const [agreed] = useState(() => !isDevChannel() && privacyAgreed());
+  useSaveAgreed(agreed);
+  if (agreed || isDevChannel()) {
+    return (
+      <>
+        <UsageObserver />
+        {children}
+      </>
+    );
+  }
+  return <LegacyGate>{children}</LegacyGate>;
+}
+
+function LegacyGate({ children }: { children: ReactNode }) {
   const state = useLoad(api.telemetry);
   const [saved, setSaved] = useState(false);
-  // Phaethon Dev has no collector: there's nothing to choose before it opens.
-  if (saved || state.data?.configured || isDevChannel()) {
+  if (saved || state.data?.configured) {
     return (
       <>
         <UsageObserver />

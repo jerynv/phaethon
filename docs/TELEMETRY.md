@@ -16,8 +16,10 @@ and the team reads what arrives in a private console at
 
 - Onboarding shows all four switched on. Nothing is sent until the person saves
   their choices, and each switch can be turned off then or later in
-  Settings → Privacy. Installs that finished onboarding before telemetry existed
-  get the same screen once, before the app opens.
+  Settings → Privacy. Continuing past onboarding's notice agrees to them; if
+  that save fails (the core wasn't answering yet), the app retries it quietly
+  and never asks again. Installs that finished onboarding before telemetry
+  existed get the choices as a screen once, before the app opens.
 - Turning a switch off drops that category's queued events and cancels its
   upload in flight. Turning Anonymous usage off immediately deletes
   `<app data>/telemetry-cohort.json`. A trace needs the switch on from the start

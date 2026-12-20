@@ -103,3 +103,38 @@ test("declining every category at the initial gate persists across reload", asyn
   await expect(page.getByRole("navigation", { name: "Spaces and conversations" })).toBeVisible();
   expect(received.events).toEqual([]);
 });
+
+test("a privacy save that fails during onboarding is retried quietly, never asked again as a page", async ({ page }) => {
+  core = await startCore({ consent: "unset" });
+  // The core can't read or save privacy choices until `failing` is turned off.
+  let failing = true;
+  await page.routeWebSocket(/\/ws(?:\?|$)/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const request = JSON.parse(String(message));
+      if (failing && request.t === "req" && (request.cmd === "telemetry_get" || request.cmd === "telemetry_set")) {
+        ws.send(JSON.stringify({ t: "err", id: request.id, error: "The core isn’t ready yet." }));
+        return;
+      }
+      server.send(message);
+    });
+  });
+  await core.open(page, { onboarding: true });
+  await page.getByRole("button", { name: "Get started" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your spaces" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Explore" }).click();
+  await expect(page.getByRole("navigation", { name: "Spaces and conversations" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your privacy choices" })).toHaveCount(0);
+  const consent = path.join(core.home, "appdata", "telemetry-consent.json");
+  expect(fs.existsSync(consent)).toBe(false);
+
+  // Once the core answers, the defaults agreed to under Get started are saved without asking.
+  failing = false;
+  await expect.poll(() => fs.existsSync(consent) && JSON.parse(fs.readFileSync(consent, "utf8")), { timeout: 15_000 }).toMatchObject({ configured: true, usage: true, diagnostics: true, reports: true, traces: true });
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Spaces and conversations" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your privacy choices" })).toHaveCount(0);
+});

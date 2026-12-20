@@ -18,7 +18,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import type { ProviderId } from "@/features/settings/providers/api";
 import { useDelayed } from "@/hooks/use-delayed";
 import { cn } from "@/lib/utils";
-import { DEFAULT_TELEMETRY_CHOICES, OnboardingPrivacyNotice } from "@/features/telemetry/Privacy";
+import { DEFAULT_TELEMETRY_CHOICES, OnboardingPrivacyNotice, rememberPrivacyAgreed } from "@/features/telemetry/Privacy";
 import { isDevChannel } from "@/lib/platform";
 import { AiStep } from "./AiStep";
 import { ClassesStep } from "./ClassesStep";
@@ -121,12 +121,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   const ensureTelemetrySaved = async () => {
     if (isDevChannel() || telemetrySaved) return;
+    // Continuing is agreeing (the notice under Get started), whether or not the save below gets through.
+    rememberPrivacyAgreed();
     try {
       const current = await api.telemetry();
       if (!current.configured) await api.saveTelemetry(DEFAULT_TELEMETRY_CHOICES);
       setTelemetrySaved(true);
     } catch {
-      // If core isn't ready yet, TelemetryGate handles it as a fallback.
+      // The app saves it quietly once the core answers (TelemetryGate); no privacy page follows.
     }
   };
 

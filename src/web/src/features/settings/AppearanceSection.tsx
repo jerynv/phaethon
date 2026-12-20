@@ -3,10 +3,17 @@ import { FieldError, cleanMessage } from "@/components/errors";
 import { Icon, type IconData } from "@/components/icon";
 import { icons } from "@/components/icons";
 import { type ThemeChoice, useTheme } from "@/app/theme";
+import { useZoom } from "@/app/zoom";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { modKey } from "@/lib/platform";
 import { cn } from "@/lib/utils";
-import { SettingsGroup } from "./ui";
+import { ZOOM_STEPS } from "#shared/zoom";
+import { Row, SettingsGroup } from "./ui";
 
-/** Settings › Appearance: System, Light or Dark as three choices, each with a small wireframe of the app. */
+/**
+ * Settings › Appearance: System, Light or Dark as three choices, each with a
+ * small wireframe of the app, and (in the desktop app) the text size.
+ */
 
 const CHOICES: { id: ThemeChoice; label: string; icon: IconData }[] = [
   { id: "system", label: "System", icon: icons.system },
@@ -48,7 +55,44 @@ function Preview({ choice }: { choice: ThemeChoice }) {
   );
 }
 
+const percent = (factor: number) => `${Math.round(factor * 100)}%`;
+
+/** The window's zoom: the same setting ⌘− / ⌘+ / ⌘0 change, kept by the desktop shell. */
+function TextSize() {
+  const factor = useZoom((s) => s.factor);
+  const set = useZoom((s) => s.set);
+  const mod = modKey().cap;
+  return (
+    <SettingsGroup note={`${mod}− and ${mod}+ change it too, and ${mod}0 resets it.`}>
+      <Row label="Text size">
+        <Select value={String(factor)} onValueChange={(v) => v != null && set(Number(v))}>
+          <SelectTrigger size="sm" aria-label="Text size" className="w-32">
+            <SelectValue>{(v: string | null) => (v ? percent(Number(v)) : "")}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {ZOOM_STEPS.map((f) => (
+              <SelectItem key={f} value={String(f)}>
+                {percent(f)}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      </Row>
+    </SettingsGroup>
+  );
+}
+
 export function AppearanceSection() {
+  const zoomable = useZoom((s) => s.available);
+  return (
+    <>
+      <ThemeChoices />
+      {zoomable ? <TextSize /> : null}
+    </>
+  );
+}
+
+function ThemeChoices() {
   const choice = useTheme((s) => s.choice);
   const set = useTheme((s) => s.set);
   const [error, setError] = useState<string | null>(null);

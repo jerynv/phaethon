@@ -46,10 +46,12 @@
   /*
    * Room for macOS's traffic lights at the title bar's left end: the 54 px
    * group (three 14 px buttons, 6 px apart) placed 17 px from the window's
-   * edge (trafficLightPosition in src/desktop/main.ts), and the same 17 px
-   * again before the mark: 17 + 54 + 17.
+   * edge (src/desktop/zoom.ts), and the same 17 px again before the mark:
+   * 17 + 54 + 17. The lights don't zoom with the page, so their 71 screen
+   * pixels are divided by the zoom (--zoom, set by app/zoom.ts); the gap
+   * after them zooms with the mark.
    */
-  --traffic-light-inset: 5.5rem;
+  --traffic-light-inset: calc(71px / var(--zoom, 1) + 17px);
   --chat-max-width: 46rem;
   /* Where the onboarding column starts, so the title stays put between steps. */
   --onboarding-top: 14vh;

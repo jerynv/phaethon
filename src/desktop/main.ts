@@ -21,6 +21,9 @@ import { updateCheck, updateDownload, updateInstall } from "./updater.ts";
 import { askMailCredential, mailPromptAvailable } from "./mail-credential.ts";
 import { knownAppIcon } from "./app-icons.ts";
 import { keepWindowState, loadWindowState } from "./window-state.ts";
+import { applyZoom, currentZoom, trafficLights } from "./zoom.ts";
+import { setAppMenu } from "./app-menu.ts";
+import { snapZoom, stepZoom } from "../shared/zoom.ts";
 
 /**
  * Phaethon's desktop shell. It owns windows and native dialogs, serves the UI
@@ -439,10 +442,9 @@ function createMainWindow(): BrowserWindow {
     // The web --background colour (src/web/src/index.css), so the first frame matches.
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1a1a1a" : "#ffffff",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-    // The buttons are 14 px across: y = 24 - 7 centres them on the title bar's line (--titlebar-line,
-    // 24 px down the 40 px bar), and x is the same 17 px from the window's left edge, as macOS does in a
-    // toolbar window. The web side leaves 17 + 54 + 17 px for them (--traffic-light-inset in src/web/src/index.css).
-    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 17, y: 17 } } : {}),
+    // Centred on the title bar's line at the saved zoom (src/desktop/zoom.ts); the web side leaves room for
+    // them (--traffic-light-inset in src/web/src/index.css).
+    ...(process.platform === "darwin" ? { trafficLightPosition: trafficLights(captureTo ? 1 : currentZoom()) } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -451,12 +453,17 @@ function createMainWindow(): BrowserWindow {
       webSecurity: true,
       spellcheck: true,
       offscreen: Boolean(captureTo),
+      zoomFactor: captureTo ? 1 : currentZoom(),
     },
   });
   const origin = devUrl ? new URL(devUrl).origin : APP_ORIGIN;
   hardenContents(window, origin);
   textContextMenu(window);
-  if (!captureTo) keepWindowState(window);
+  if (!captureTo) {
+    keepWindowState(window);
+    // Each load (a reload too) starts at the saved zoom, and the page learns it for its title bar.
+    window.webContents.on("did-finish-load", () => applyZoom(window));
+  }
   // The page's <title> would replace the app's name, which is Phaethon Dev in a dev build.
   window.on("page-title-updated", (event) => event.preventDefault());
   window.once("ready-to-show", () => {
@@ -878,6 +885,11 @@ if (hasSingleInstanceLock && scheduledLaunch && !launcher.optedIn()) {
     recording = active === true;
     mainWindow.webContents.setBackgroundThrottling(!recording && !hiddenForReply);
   });
+  // Settings › Appearance › Text size.
+  ipcMain.on("phaethon:zoom-set", (event, factor: unknown) => {
+    if (captureTo || event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
+    applyZoom(mainWindow, snapZoom(factor));
+  });
   ipcMain.on("phaethon:connect", (event) => {
     if (!core || event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
     event.sender.postMessage("phaethon:port", null, [core.connect()]);
@@ -903,6 +915,13 @@ if (hasSingleInstanceLock && scheduledLaunch && !launcher.optedIn()) {
 
   app.whenReady().then(async () => {
     lockPermissions(session.defaultSession, APP_PERMISSIONS, true);
+    // ⌘− / ⌘+ / ⌘0: the main window's zoom is saved and moves its title bar; a sign-in window just zooms.
+    setAppMenu((direction, focused) => {
+      const window = focused instanceof BrowserWindow ? focused : BrowserWindow.getFocusedWindow();
+      if (!window) return;
+      if (window === mainWindow && !captureTo) applyZoom(window, stepZoom(currentZoom(), direction));
+      else window.webContents.setZoomFactor(stepZoom(window.webContents.getZoomFactor(), direction));
+    });
     await closeAppNetwork();
     core = await startCore({
       entry: path.join(distDir, "server", "main.mjs"),

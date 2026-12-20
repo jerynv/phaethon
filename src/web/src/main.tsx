@@ -1,10 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { applyTheme, useTheme } from "./app/theme";
+import { watchZoom } from "./app/zoom";
 import "./index.css";
 
 // The right theme before the first paint (the vault's choice arrives a moment later).
 applyTheme(useTheme.getState().choice);
+// The title bar's room for the traffic lights depends on the zoom, so it's known before the first paint too.
+watchZoom();
 
 async function start() {
   // Every primitive on one page, for design checks (docs/UI-REBUILD.md › Checks). Dev builds only.

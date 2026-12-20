@@ -11,7 +11,13 @@ import { BYTES_KEY, CHANNEL_KEY, isBytesRef, type ClientFrame, type ServerFrame 
  * `#token=…` (optionally `&core=ws://host:port/ws`).
  */
 
-type DesktopBridge = { connect(): void; platform: string; channel?: string; recording?(active: boolean): void };
+type DesktopBridge = {
+  connect(): void;
+  platform: string;
+  channel?: string;
+  recording?(active: boolean): void;
+  zoom?: { factor(): number; set(factor: number): void; subscribe(listener: (factor: number) => void): () => void };
+};
 declare global {
   interface Window {
     phaethonDesktop?: DesktopBridge;

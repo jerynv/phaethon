@@ -16,6 +16,12 @@ async function choose(page: Page, label: string, option: string) {
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
+/** Category tabs carry their count in the name ("Usage 4,820"), so tabs match from the start. */
+async function pickTab(page: Page, list: string, name: string) {
+  const tab = page.getByRole("tablist", { name: list, exact: true }).getByRole("tab", { name: new RegExp(`^${name}`) });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
 async function openSidebar(page: Page) {
   const opener = page.getByRole("button", { name: "Open sidebar", exact: true });
   if (await opener.isVisible()) await opener.click();
@@ -55,17 +61,17 @@ test("staff signs in, examines a trace, filters events, exports, and signs out",
   expect(loginFailed).toBe(true);
   await page.getByLabel("Password", { exact: true }).fill("test-session-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Telemetry", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Staff", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Chat trace", exact: true }).click();
   await expect(page.getByRole("region", { name: "Event detail" })).toContainText("Contact [email]");
   await page.getByText("Raw record", { exact: true }).click();
   await expect(page.locator("pre")).toContainText("self-signed");
   await shot(page, testInfo, "explorer.png", { fullPage: true, animations: "disabled" });
-  await choose(page, "Event category", "Usage");
+  await pickTab(page, "Event category", "Usage");
   await expect(page.getByText("No shared events in this period.")).toBeVisible();
-  await choose(page, "Event category", "Chat traces");
-  await choose(page, "Time period", "Last 30 days");
+  await pickTab(page, "Event category", "Chat traces");
+  await pickTab(page, "Time period", "Last 30 days");
   await expect(page.getByRole("button", { name: "Chat trace", exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export NDJSON" }).click();
@@ -141,7 +147,7 @@ test("an expired session clears the authenticated explorer", async ({ page }) =>
   await page.route("**/api/**", (route) => route.fulfill({ status: route.request().url().endsWith("/session") ? 200 : 401, json: { email: "tester@example.test" } }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Event explorer" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Overview" })).toHaveCount(0);
 });
 
 test("changing category cancels stale pagination and signing out cancels an export", async ({ page }) => {
@@ -177,8 +183,7 @@ test("changing category cancels stale pagination and signing out cancels an expo
   const paginating = page.waitForRequest((r) => r.url().includes("before=old-page"));
   await page.getByRole("button", { name: "Load more" }).click();
   await paginating;
-  await choose(page, "Event category", "Usage");
-  await expect(page.getByRole("combobox", { name: "Event category", exact: true })).toContainText("Usage");
+  await pickTab(page, "Event category", "Usage");
   releasePage();
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("button", { name: "App opened", exact: true })).toBeVisible();
@@ -254,10 +259,7 @@ test("overview uses skeletons, custom menus and sidebar preferences", async ({ p
   releaseOverview();
   await expect(page.getByRole("button", { name: "Usage 1,642" })).toBeVisible();
   await shot(page, testInfo, "overview.png", { animations: "disabled" });
-  await page.getByRole("combobox", { name: "Time period" }).click();
-  await expect(page.getByRole("listbox")).toBeVisible();
-  await shot(page, testInfo, "custom-menu.png", { animations: "disabled" });
-  await page.keyboard.press("Escape");
+  await pickTab(page, "Time period", "Last 30 days");
   await page.getByRole("button", { name: "Preferences", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Preferences", exact: true })).toBeVisible();
   await choose(page, "Theme", "Dark");
@@ -390,7 +392,7 @@ test("event filters do not affect overview and failed reads do not look empty", 
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Usage 1", exact: true }).click();
-  await choose(page, "Event category", "Chat traces");
+  await pickTab(page, "Event category", "Chat traces");
   await page.getByRole("searchbox", { name: "Filter loaded events" }).fill("unmatched");
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("button", { name: "App opened", exact: true })).toBeVisible();

@@ -223,15 +223,25 @@ export function Staff({ cache, onExpired }: { cache: StaffCache; onExpired: () =
   const locked = busy !== null || creationConfirmed;
 
   return (
-    <main className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-medium tracking-tight">Staff access</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage who can open the console.</p>
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-h-5 flex-wrap items-center gap-2 text-xs">
+          <p role="status" className="text-muted-foreground">
+            {notice ||
+              (members
+                ? `${members.length} ${members.length === 1 ? "account" : "accounts"}`
+                : "Staff accounts")}
+          </p>
+          {members && loadingStaff ? (
+            <span className="flex items-center gap-1.5 text-subtle-foreground">
+              <Icon icon={icons.reload} className="size-3 motion-safe:animate-spin" aria-hidden />
+              Updating
+            </span>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Button
-            size="sm"
+            size="xs"
             variant="outline"
             aria-label="Refresh staff"
             disabled={locked || loadingStaff || loadingAudit}
@@ -240,25 +250,11 @@ export function Staff({ cache, onExpired }: { cache: StaffCache; onExpired: () =
             <Icon icon={icons.reload} className="size-3.5" />
             Refresh
           </Button>
-          <Button size="sm" disabled={locked || !members} onClick={() => edit()}>
+          <Button size="xs" disabled={locked || !members} onClick={() => edit()}>
             <Icon icon={icons.add} className="size-3.5" />
             Add account
           </Button>
         </div>
-      </div>
-      <div className="flex min-h-5 flex-wrap items-center justify-between gap-2 text-xs">
-        <p role="status" className="text-muted-foreground">
-          {notice ||
-            (members
-              ? `${members.length} ${members.length === 1 ? "account" : "accounts"}`
-              : "Staff accounts")}
-        </p>
-        {members && loadingStaff ? (
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <Icon icon={icons.reload} className="size-3 motion-safe:animate-spin" aria-hidden />
-            Updating
-          </span>
-        ) : null}
       </div>
       {staffError ? (
         <ErrorBanner
@@ -291,8 +287,8 @@ export function Staff({ cache, onExpired }: { cache: StaffCache; onExpired: () =
         />
       ) : null}
       <section className="min-w-0">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-medium">Recent access changes</h2>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-medium">Recent access changes</h2>
           {changes && loadingAudit ? <span className="text-xs text-muted-foreground">Updating</span> : null}
         </div>
         {auditError ? (
@@ -310,7 +306,7 @@ export function Staff({ cache, onExpired }: { cache: StaffCache; onExpired: () =
           <AuditSkeleton />
         ) : null}
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -331,12 +327,12 @@ function ErrorBanner({
     <div
       role="alert"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-card border border-destructive/30 p-3 text-sm text-destructive-foreground",
+        "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2 text-sm text-destructive-foreground",
         className,
       )}
     >
       <span>{message}</span>
-      <Button size="sm" variant="outline" disabled={retryDisabled} onClick={onRetry}>
+      <Button size="xs" variant="outline" disabled={retryDisabled} onClick={onRetry}>
         {retryLabel}
       </Button>
     </div>
@@ -357,7 +353,7 @@ function StaffList({
 }) {
   const manage = (member: StaffMember) => (
     <Button
-      size="sm"
+      size="xs"
       variant="outline"
       disabled={locked}
       aria-label={`Manage ${member.email}`}
@@ -367,13 +363,13 @@ function StaffList({
     </Button>
   );
   return (
-    <div className="overflow-x-auto rounded-card border bg-card" aria-busy={loading}>
-      <table className="hidden w-full text-left text-sm sm:table">
+    <div className="overflow-x-auto rounded-xl border bg-card" aria-busy={loading}>
+      <table className="hidden w-full text-left text-xs sm:table">
         <caption className="sr-only">Staff accounts</caption>
-        <thead className="border-b bg-well text-xs text-muted-foreground">
+        <thead className="border-b text-subtle-foreground">
           <tr>
             {["Account", "Role", "Sign-in", ""].map((heading, index) => (
-              <th scope="col" key={index} className="px-4 py-3 font-normal">
+              <th scope="col" key={index} className="h-8 px-3 font-normal first:pl-3.5 last:pr-3.5">
                 {heading}
               </th>
             ))}
@@ -382,16 +378,16 @@ function StaffList({
         <tbody className="divide-y">
           {members.map((member) => (
             <tr key={member.id}>
-              <td className="px-4 py-4">
-                <span className="block font-medium">{member.email}</span>
+              <td className="py-1.5 pl-3.5 pr-3">
+                <span className="block text-[13px] font-medium">{member.email}</span>
                 <span className="text-xs text-muted-foreground">{member.username}</span>
               </td>
-              <td className="whitespace-nowrap px-4 py-4">
-                <span className="rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+              <td className="whitespace-nowrap px-3">
+                <span className="rounded-sm bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
                   {roleName(member.role)}
                 </span>
               </td>
-              <td className="px-4 py-4">
+              <td className="px-3">
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
                   <span
                     aria-hidden
@@ -403,7 +399,7 @@ function StaffList({
                   {member.disabled ? "Disabled" : "Enabled"}
                 </span>
               </td>
-              <td className="px-4 py-4 text-right">{manage(member)}</td>
+              <td className="py-1.5 pl-3 pr-3.5 text-right">{manage(member)}</td>
             </tr>
           ))}
         </tbody>
@@ -435,12 +431,12 @@ function StaffList({
 
 function AccessChanges({ changes, loading }: { changes: AccessChange[]; loading: boolean }) {
   return (
-    <div className="divide-y rounded-card border bg-card" aria-busy={loading}>
+    <div className="divide-y rounded-xl border bg-card" aria-busy={loading}>
       {changes.length ? (
         changes.map((change) => (
           <div
             key={change.id}
-            className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-sm"
+            className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 text-xs"
           >
             <div className="min-w-0 break-words">
               <span>{change.actorEmail}</span>
@@ -449,7 +445,7 @@ function AccessChanges({ changes, loading }: { changes: AccessChange[]; loading:
                 · {change.action.replaceAll("_", " ")} · {change.targetEmail}
               </span>
             </div>
-            <time dateTime={change.createdAt} className="text-xs text-muted-foreground">
+            <time dateTime={change.createdAt} className="text-2xs text-subtle-foreground tabular-nums">
               {new Date(change.createdAt).toLocaleString()}
             </time>
           </div>
@@ -463,7 +459,7 @@ function AccessChanges({ changes, loading }: { changes: AccessChange[]; loading:
 
 function StaffSkeleton() {
   return (
-    <div role="status" aria-label="Loading staff" className="overflow-hidden rounded-card border bg-card">
+    <div role="status" aria-label="Loading staff" className="overflow-hidden rounded-xl border bg-card">
       <span className="sr-only">Loading staff…</span>
       <div aria-hidden className="border-b bg-well px-4 py-3">
         <Skeleton className="h-3 w-28" />
@@ -488,7 +484,7 @@ function StaffSkeleton() {
 
 function AuditSkeleton() {
   return (
-    <div role="status" aria-label="Loading access changes" className="divide-y rounded-card border bg-card">
+    <div role="status" aria-label="Loading access changes" className="divide-y rounded-xl border bg-card">
       <span className="sr-only">Loading access changes…</span>
       {[0, 1, 2].map((row) => (
         <div key={row} aria-hidden className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">

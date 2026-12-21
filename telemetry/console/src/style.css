@@ -16,6 +16,32 @@ body {
 .console-shell {
   --titlebar-height: 0px;
   --viewport-max-width: calc(100vw - 2rem);
+  --sidebar-width: 13.5rem;
+}
+
+/*
+ * Categorical series colours for the console's charts, in a fixed order that
+ * passes the colour-vision and adjacency checks on both surfaces (the app's
+ * --chart-* order puts teal beside sky). Every mark has a labelled legend row,
+ * which covers the light colours' low contrast against white.
+ */
+:root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-4: #f2a600;
+  --viz-5: #ee7fac;
+  --viz-6: #008a17;
+  --viz-other: oklch(80% 0 0);
+}
+.dark {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-4: #d28e05;
+  --viz-5: #e24d8b;
+  --viz-6: #0aac23;
+  --viz-other: oklch(45% 0 0);
 }
 .auth-layout {
   min-height: 100svh;

@@ -6,7 +6,7 @@ import { TableSkeleton } from "./Loading";
 import { OverviewPage } from "./OverviewPage";
 import { Preferences } from "./Preferences";
 import { createStaffCache } from "./staff-state";
-import { TelemetryPage } from "./TelemetryPage";
+import { PeriodToolbar, TelemetryPage } from "./TelemetryPage";
 import { useTelemetry } from "./useTelemetry";
 
 const Staff = lazy(() => import("./Staff").then((module) => ({ default: module.Staff })));
@@ -17,12 +17,6 @@ function readPage(session: Session): Page {
   if (hash === "staff" && session.role === "owner") return hash;
   return "overview";
 }
-
-// Overview and Events share one TelemetryPage, so its header and period picker stay mounted between them.
-const PAGE_COPY = {
-  overview: { title: "Telemetry", description: "A closer look at how Phaethon is being used." },
-  events: { title: "Event explorer", description: "Inspect the events and feedback people have shared." },
-};
 
 /** The signed-in console: routes between pages by URL hash and owns the telemetry query they share. */
 export default function Dashboard({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
@@ -115,6 +109,7 @@ export default function Dashboard({ session, onSignOut }: { session: Session; on
     <EventsPage
       busy={telemetry.busy}
       events={telemetry.events}
+      totals={telemetry.overview?.totals}
       category={category}
       onCategoryChange={setCategory}
       filters={filters}
@@ -140,14 +135,7 @@ export default function Dashboard({ session, onSignOut }: { session: Session; on
     switch (page) {
       case "staff":
         return (
-          <Suspense
-            fallback={
-              <div className="space-y-6">
-                <h1 className="text-2xl font-medium tracking-tight">Staff access</h1>
-                <TableSkeleton columns={4} />
-              </div>
-            }
-          >
+          <Suspense fallback={<TableSkeleton columns={4} />}>
             <Staff cache={staffCache} onExpired={onSignOut} />
           </Suspense>
         );
@@ -157,10 +145,6 @@ export default function Dashboard({ session, onSignOut }: { session: Session; on
       case "events":
         return (
           <TelemetryPage
-            {...PAGE_COPY[page]}
-            days={days}
-            onDaysChange={setDays}
-            busy={telemetry.busy}
             refreshing={telemetry.busy && telemetry.overview !== null}
             error={telemetry.error}
             onRefresh={() => setRefresh((n) => n + 1)}
@@ -179,6 +163,11 @@ export default function Dashboard({ session, onSignOut }: { session: Session; on
       signingOut={signingOut}
       signOutError={signOutError}
       onSignOut={() => void signOut()}
+      toolbar={
+        page === "overview" || page === "events" ? (
+          <PeriodToolbar days={days} onDaysChange={setDays} busy={telemetry.busy} onRefresh={() => setRefresh((n) => n + 1)} />
+        ) : undefined
+      }
     >
       {content()}
     </ConsoleShell>

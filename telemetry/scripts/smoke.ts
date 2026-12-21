@@ -200,7 +200,7 @@ try {
     await consolePage.getByLabel("Email or username", { exact: true }).fill("local@example.test");
     await consolePage.getByLabel("Password", { exact: true }).fill(password);
     await consolePage.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(consolePage.getByRole("heading", { name: "Telemetry", exact: true })).toBeVisible();
+    await expect(consolePage.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
     appCore = await startCore({
       script: { claude: true, steps: [{ text: "Pipeline reply." }] },
       env: { PHAETHON_TELEMETRY_ENDPOINT: `${origin}/api/ingest`, PHAETHON_TELEMETRY_ALLOW_LOCAL: "1" },
@@ -266,7 +266,7 @@ try {
     await viewerPage.getByLabel("Email or username", { exact: true }).fill("viewer");
     await viewerPage.getByLabel("Password", { exact: true }).fill(viewerPassword);
     await viewerPage.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(viewerPage.getByRole("heading", { name: "Telemetry", exact: true })).toBeVisible();
+    await expect(viewerPage.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
     await expect(viewerPage.getByRole("button", { name: "Staff", exact: true })).toHaveCount(0);
     await consolePage.getByRole("button", { name: "Manage viewer@example.test" }).click();
     await editor.getByRole("switch", { name: "Allow sign-in" }).uncheck();

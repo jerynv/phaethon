@@ -19,7 +19,7 @@ import { roleName, type Session } from "./api";
 
 export type Page = "overview" | "events" | "staff" | "preferences";
 
-const TITLES: Record<Page, string> = {
+export const TITLES: Record<Page, string> = {
   overview: "Overview",
   events: "Events",
   staff: "Staff access",
@@ -38,7 +38,7 @@ const NAV: { label: string; className?: string; items: NavItem[] }[] = [
   },
   {
     label: "Settings",
-    className: "mt-6",
+    className: "mt-3",
     items: [
       { page: "staff", label: "Staff", icon: icons.people, ownerOnly: true },
       { page: "preferences", label: "Preferences", icon: icons.settings },
@@ -55,6 +55,7 @@ export function ConsoleShell({
   onSignOut,
   signingOut,
   signOutError,
+  toolbar,
   children,
 }: {
   session: Session;
@@ -63,6 +64,8 @@ export function ConsoleShell({
   onSignOut: () => void;
   signingOut: boolean;
   signOutError: string;
+  /** Page controls at the right of the top bar. */
+  toolbar?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(() => !isCompact());
@@ -103,9 +106,9 @@ export function ConsoleShell({
         Skip to content
       </a>
       <Sidebar aria-label="Console sidebar">
-        <SidebarHeader className="gap-2 px-5 pb-7 pt-7">
-          <BrandWordmark markClassName="relative top-px" />
-          <span className="text-xs text-muted-foreground">Telemetry</span>
+        <SidebarHeader className="h-11 flex-row items-center gap-2 px-4">
+          <BrandWordmark className="text-sm" markClassName="relative top-px" />
+          <span className="rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">Telemetry</span>
         </SidebarHeader>
         <SidebarContent>
           <nav aria-label="Telemetry">
@@ -121,7 +124,6 @@ export function ConsoleShell({
                           isActive={page === item.page}
                           aria-current={page === item.page ? "page" : undefined}
                           onClick={() => go(item.page)}
-                          className="h-9"
                         >
                           <Icon icon={item.icon} className="size-4" />
                           {item.label}
@@ -133,19 +135,20 @@ export function ConsoleShell({
             ))}
           </nav>
         </SidebarContent>
-        <SidebarFooter className="h-auto gap-3 px-4 py-4">
-          <div className="min-w-0 px-1">
-            <p className="truncate text-sm" title={session.email}>
+        <SidebarFooter className="h-auto gap-1.5 px-3 py-3">
+          <div className="min-w-0 px-2">
+            <p className="truncate text-xs font-medium" title={session.email}>
               {session.email}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">{roleName(session.role)}</p>
+            <p className="text-2xs text-subtle-foreground">{roleName(session.role)}</p>
           </div>
           <Button
+            size="xs"
             variant="ghost"
             pending={signingOut}
             disabled={signingOut}
             onClick={onSignOut}
-            className="w-full justify-start"
+            className="w-full justify-start text-muted-foreground"
           >
             <Icon icon={icons.signOut} className="size-4" />
             Sign out
@@ -158,9 +161,9 @@ export function ConsoleShell({
         </SidebarFooter>
       </Sidebar>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-        <div className="flex h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3 sm:px-4">
           <Button
-            size="icon-sm"
+            size="icon-xs"
             variant="ghost"
             aria-label={open ? "Close sidebar" : "Open sidebar"}
             aria-expanded={open}
@@ -168,14 +171,15 @@ export function ConsoleShell({
           >
             <Icon icon={icons.sidebar} className="size-4" />
           </Button>
-          <span className="text-xs text-muted-foreground">
-            {section}
-            <span className="mx-2 text-border-strong">/</span>
-            <span className="text-foreground">{TITLES[page]}</span>
-          </span>
+          <div className="flex min-w-0 flex-1 items-center text-sm">
+            <span className="hidden text-subtle-foreground sm:inline">{section}</span>
+            <span aria-hidden className="mx-1.5 hidden text-border-strong sm:inline">/</span>
+            <h1 className="truncate font-medium">{TITLES[page]}</h1>
+          </div>
+          {toolbar}
         </div>
         <div id="console-content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
-          <div className="mx-auto w-full max-w-[1440px] px-5 py-7 sm:px-8 lg:px-10 lg:py-10">{children}</div>
+          <main className="mx-auto w-full max-w-[1680px] px-3 py-3 sm:px-4 sm:py-4">{children}</main>
         </div>
       </div>
     </SidebarProvider>

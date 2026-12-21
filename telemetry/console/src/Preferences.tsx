@@ -16,37 +16,35 @@ export function Preferences({ session }: { session: Session }) {
     saveAppearance(next as Appearance);
   };
   return (
-    <main className="flex max-w-3xl flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-medium tracking-tight">Preferences</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Your console, on this browser.</p>
-      </div>
-      <section className="rounded-card border bg-card">
-        <h2 className="border-b px-5 py-4 text-sm font-medium">Appearance</h2>
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <span className="text-sm">Theme</span>
+    <div className="flex max-w-2xl flex-col gap-3">
+      <section className="rounded-xl border bg-card">
+        <h2 className="border-b px-3.5 py-2.5 text-sm font-medium">Appearance</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 px-3.5 py-2.5">
+          <span className="text-sm">
+            Theme <span className="text-xs text-subtle-foreground">· saved in this browser</span>
+          </span>
           <FilterSelect
             label="Theme"
             value={theme}
             options={THEMES}
             onChange={changeTheme}
-            className="w-40"
+            className="w-36"
           />
         </div>
       </section>
-      <section className="rounded-card border bg-card">
-        <h2 className="border-b px-5 py-4 text-sm font-medium">Your account</h2>
-        <dl className="divide-y px-5 text-sm">
-          <div className="flex flex-wrap justify-between gap-3 py-4">
+      <section className="rounded-xl border bg-card">
+        <h2 className="border-b px-3.5 py-2.5 text-sm font-medium">Your account</h2>
+        <dl className="divide-y px-3.5 text-sm">
+          <div className="flex flex-wrap justify-between gap-3 py-2.5">
             <dt className="text-muted-foreground">Email</dt>
             <dd className="break-all">{session.email}</dd>
           </div>
-          <div className="flex justify-between gap-3 py-4">
+          <div className="flex justify-between gap-3 py-2.5">
             <dt className="text-muted-foreground">Role</dt>
             <dd>{roleName(session.role)}</dd>
           </div>
         </dl>
       </section>
-    </main>
+    </div>
   );
 }

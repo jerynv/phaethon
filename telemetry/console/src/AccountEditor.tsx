@@ -53,12 +53,12 @@ export function AccountEditor({
   return (
     <section
       ref={editor}
-      className="max-w-xl scroll-mt-6 rounded-card border bg-card p-5"
+      className="max-w-xl scroll-mt-3 rounded-xl border bg-card p-4"
       aria-label="Account editor"
       aria-busy={busy !== null}
     >
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="font-medium">{existing ? "Manage account" : "Add account"}</h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{existing ? "Manage account" : "Add account"}</h2>
         <Button size="sm" variant="ghost" disabled={locked} onClick={onCancel}>
           Cancel
         </Button>

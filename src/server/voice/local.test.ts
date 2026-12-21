@@ -34,7 +34,7 @@ function expectModel(model: SpeechModel, content: string): () => void {
   model.sha256 = createHash("sha256").update(content).digest("hex");
   return () => Object.assign(model, { bytes, sha256 });
 }
-const tiny = SPEECH_MODEL_TABLE.find((model) => model.choice === "legacy")!;
+const tiny = speechModelFor("fast");
 const desktop = (): Host => ({ available: true, call: async () => undefined as never, on: () => () => {} });
 
 function wavFixture(): Buffer {
@@ -153,7 +153,9 @@ describe("local speech input", () => {
     setHost(desktop());
     try {
       expect(await call("speech_status")).toMatchObject({ choice: "standard", model: "Whisper Small multilingual", modelBytes: 190_085_487,
-        choiceBytes: { standard: 190_085_487, best: 574_041_195 }, choiceNames: { standard: "Whisper Small multilingual", best: "Whisper Large v3 Turbo" }, ready: false, downloaded: false });
+        choiceBytes: { fast: 32_152_673, standard: 190_085_487, best: 574_041_195 },
+        choiceNames: { fast: "Whisper Tiny multilingual", standard: "Whisper Small multilingual", best: "Whisper Large v3 Turbo" }, ready: false, downloaded: false });
+      expect(await call("speech_set_model", { model: "fast" })).toMatchObject({ choice: "fast", model: "Whisper Tiny multilingual", modelBytes: 32_152_673 });
       expect(await call("speech_set_model", { model: "best" })).toMatchObject({ choice: "best", model: "Whisper Large v3 Turbo", modelBytes: 574_041_195 });
       const text = fs.readFileSync(settingsFile, "utf8");
       expect(text).toBe(JSON.stringify({ version: 1, language: "auto", model: "best" }, null, 2) + "\n");

@@ -1,7 +1,7 @@
 import { canSymlinkFiles, symlink } from "../../../tests/fs.ts";
 import fs from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tempHome } from "../../../tests/harness.ts";
 import { lifeDetail, lifeLabel, lifeTools, LIFE_TOOL_NAMES, runLifeTool } from "../agent/tools/life.ts";
 import { volatilePrompt } from "../agent/prompt.ts";
@@ -50,6 +50,7 @@ beforeEach(() => {
   _resetBackground();
 });
 afterEach(async () => {
+  vi.useRealTimers();
   for (const s of servers.splice(0)) await s.close();
 });
 afterAll(() => home.cleanup());
@@ -424,6 +425,8 @@ describe("live course updates", () => {
     const signal = () => new AbortController().signal;
 
     it("is offered to Phaethon's loop and the coding agents where the space sees a course, and runs for both", async () => {
+      // The tool reads the clock itself, and only the last two weeks of announcements are shown.
+      vi.useFakeTimers({ toFake: ["Date"], now: NOW });
       const s = await site(canvas({ announcements: [topic(801, "1001", "Exam 2 moved", "2026-12-11T14:00:00Z")], planner: [] }));
       vault(s.base);
       expect(lifeTools("school").map((t) => t.name)).not.toContain("course_updates");

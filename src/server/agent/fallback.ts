@@ -42,7 +42,7 @@ export function isFallbackEligible(code: ErrorCode, message: string): boolean {
 export function phaethonProviderId(pick: ModelPick): string | null {
   if (pick.backend !== "phaethon") return null;
   const parsed = pick.model ? parseRef(pick.model) : undefined;
-  return parsed?.provider.id ?? chosen(readSettings()).id;
+  return parsed?.provider.id ?? chosen(readSettings())?.id ?? null;
 }
 
 /** Whether two picks target the same backend/provider (avoid retrying the same broken provider). */
@@ -64,7 +64,7 @@ export async function readyFallbackCandidates(exclude: ModelPick): Promise<Model
 
   // 1. Ready Phaethon API providers (configured default provider first).
   const preferred = chosen(settings);
-  const orderedPresets = [preferred, ...PRESETS.filter((p) => p.id !== preferred.id)];
+  const orderedPresets = preferred ? [preferred, ...PRESETS.filter((p) => p.id !== preferred.id)] : PRESETS;
   for (const p of orderedPresets) {
     if (exclude.backend === "phaethon" && p.id === excludedProvider) continue;
     const model = chosenModel(settings, p);
@@ -131,7 +131,7 @@ export function friendlyModelLabel(pick: ModelPick): string {
   }
   if (pick.backend === "gemini-cli") return pick.model ? `Antigravity (${pick.model})` : "Antigravity";
   const ref = pick.model ? parseRef(pick.model) : defaultRef(settings);
-  if (!ref) return chosen(settings).name;
+  if (!ref) return chosen(settings)?.name ?? "No model";
   if (ref.provider.id === "anthropic") return claudeShortName(ref.model) ?? `Anthropic (${ref.model})`;
   if (ref.provider.id === "google") return `Google Gemini (${ref.model})`;
   if (ref.provider.id === "reallms") return `IU Campus AI (${ref.model})`;

@@ -77,7 +77,7 @@ export function cardCites(c: Pick<Card, "source" | "quote" | "picture">): Eviden
  * The model isn't set up (no API key, Claude Code not installed or not signed
  * in): the error says what to do, and the screen offers Settings.
  */
-export const needsModel = (message: string) => /no model|api key|claude code|not logged in|sign(ed)? in to claude|in settings/i.test(message);
+export const needsModel = (message: string) => /no model|api key|claude code|codex|antigravity|not logged in|signed in|in settings/i.test(message);
 
 /** A raw core error made readable: no "Error:" prefix, no trailing whitespace. */
 export const plainError = (e: unknown) => String(e instanceof Error ? e.message : e).replace(/^error:\s*/i, "").trim();

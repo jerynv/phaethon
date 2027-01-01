@@ -244,7 +244,7 @@ function BrandRow({
   const { provider, mine, cur, cliInstalled, subReady, apiReady } = brandState(brand, data);
   const copy = C.brands[brand.id];
   const model = provider ? providerModel(provider, settings) : null;
-  const removable = !!provider && isAdded(provider) && provider.id !== settings.provider;
+  const removable = !!provider && isAdded(provider);
   const removal = useRemove(provider, onProviderChanged);
   const panelId = `service-panel-${brand.id}`;
 
@@ -341,7 +341,7 @@ function ServiceRow({ p, settings, open, onToggle, onChanged, rowRef }: { p: Pro
   const running = !!server && server !== "checking" && !("error" in server) && server.running;
   const need = providerNeed(p, settings);
   const model = providerModel(p, settings);
-  const removable = added && p.id !== settings.provider;
+  const removable = added;
   const removal = useRemove(p, onChanged);
   const panelId = `service-panel-${p.id}`;
 

@@ -1126,7 +1126,7 @@ export default {
       send({ type: "progress", step: "mapping", done: d, total: parts });
     }
     if (scenario === "nomodel") {
-      send({ type: "error", message: "No model is set up for this space. Add an API key in Settings, or sign in to Claude Code." });
+      send({ type: "error", message: "No model is set up yet. Choose one in Settings › AI & Models." });
       return;
     }
     const base = scopeViews[CS101] as { map: { exams: unknown[] } };
@@ -1233,7 +1233,7 @@ async function make(args: Args, quiz: boolean) {
       await wait(700);
       send({ type: "progress", step, done, total, ...(kept != null ? { kept, dropped } : {}) });
       if (scenario === "nomodel" && step === "making") {
-        send({ type: "error", message: "No model is set up for this space. Add an API key in Settings, or sign in to Claude Code." });
+        send({ type: "error", message: "No model is set up yet. Choose one in Settings › AI & Models." });
         return;
       }
     }

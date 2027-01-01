@@ -2,7 +2,7 @@ import { commands, messageOf, Refusal } from "../rpc/registry.ts";
 import { turnKey, whileIdle } from "../core/runs.ts";
 import { threadArg } from "../threads/args.ts";
 import { spaceDir } from "../core/vault.ts";
-import { completeText } from "../providers/complete.ts";
+import { askPicked } from "../agent/picked.ts";
 import { clearIn, forgetIn, forgetPreviewIn } from "./memory.ts";
 
 commands({
@@ -11,10 +11,7 @@ commands({
     const dir = spaceDir(space);
     const id = threadArg(args);
     return whileIdle(turnKey(space, id), (run) =>
-      clearIn(dir, id, async (system, ask) => {
-        const reply = await completeText({ space, thread: id, system, messages: [{ role: "user", content: ask }], signal: run.abort.signal });
-        return reply.text;
-      }),
+      clearIn(dir, id, (system, ask) => askPicked({ space, thread: id, system, user: ask, signal: run.abort.signal })),
     );
   },
 

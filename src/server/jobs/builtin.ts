@@ -4,13 +4,12 @@ import { writeFileAtomic } from "../core/fsx.ts";
 import { claim, release, turnKey } from "../core/runs.ts";
 import { isTrashedSpace, spaceDir } from "../core/vault.ts";
 import { CollectingChannel } from "../rpc/channel.ts";
-import { messageOf, Refusal } from "../rpc/registry.ts";
-import { forSpace } from "../providers/build.ts";
-import { completeText } from "../providers/complete.ts";
+import { Refusal } from "../rpc/registry.ts";
 import { readSettings, setSetting } from "../settings/settings.ts";
 import { listSpaces } from "../spaces/meta.ts";
-import { create, listThreadsIn, loadConversationIn, toUi, updateMetaIn } from "../threads/store.ts";
-import { runOwnTurn } from "../agent/loop.ts";
+import { create, listThreadsIn, loadConversationIn, toUi, updateMetaIn, writePickRawIn } from "../threads/store.ts";
+import { effectivePick } from "../threads/pick.ts";
+import { askPicked, pickedReady, runUnattendedTurn } from "../agent/picked.ts";
 import { runLifeTool } from "../agent/tools/life.ts";
 import { transcript } from "../memory/memory.ts";
 import { awaitingOutcome, describeItem, formatWhen, itemsFor, memorySettings, sweepNow } from "../memory/items.ts";
@@ -20,6 +19,7 @@ import { addressOf, nameOf, type MailSummary } from "../mail/types.ts";
 import { readSchedules, type Schedule } from "./schedules.ts";
 import { jobBaseline, registerJob, setDynamicJobs, type JobDef, type Ready } from "./scheduler.ts";
 import { notifyLater } from "../background/background.ts";
+import { NO_MODEL } from "../providers/presets.ts";
 import { CANVAS_SYNC_JOB_ID, canvasSyncCron, readLmsSyncSettings, runCanvasAutoSync } from "../lms/auto-sync.ts";
 import { connections as lmsConnections } from "../lms/service.ts";
 import { ANNOUNCEMENTS_JOB } from "../lms/live-job.ts";
@@ -38,13 +38,14 @@ function spaceIds(): string[] {
   }
 }
 
-function providerReady(space?: string): Ready {
-  try {
-    forSpace(space);
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, reason: `No model is set up yet: ${messageOf(e)}` };
+/** A job over every space can run when the model picked for any of them is set up. */
+function anySpaceReady(): Ready {
+  let ready: Ready = { ok: false, reason: NO_MODEL };
+  for (const space of spaceIds()) {
+    ready = pickedReady(space);
+    if (ready.ok) break;
   }
+  return ready;
 }
 
 // ---- Memory sweep ---------------------------------------------------------------
@@ -138,8 +139,7 @@ export async function reviewConversations(signal: AbortSignal, since: number | u
       const ask =
         `Now: ${new Date(now).toString()}\nSpace: ${space}\n\nOpen memories:\n${open.join("\n") || "(none)"}\n\nKnown people:\n${people.join("\n") || "(none)"}\n\n` +
         `<conversation title="${t.title.replace(/"/g, "'")}">\n${transcript(fresh)}</conversation>`;
-      const reply = await completeText({ space, system: REVIEW_SYSTEM, messages: [{ role: "user", content: ask }], effort: "low", maxTokens: 2500, signal });
-      const out = parseReview(reply.text);
+      const out = parseReview(await askPicked({ space, system: REVIEW_SYSTEM, user: ask, effort: "low", maxTokens: 2500, signal }));
       const ctx = { space, thread: t.id, signal };
       const tryTool = async (name: string, input: unknown) => {
         try {
@@ -170,7 +170,7 @@ export const REVIEW: JobDef = {
   ready: () => {
     const s = memorySettings();
     if (!s.capture || !s.review) return { ok: false, reason: "Turned off in Settings › Memory." };
-    const p = providerReady();
+    const p = anySpaceReady();
     if (!p.ok) return p;
     return hasNewConversation(jobBaseline("memory-review")) ? { ok: true } : { ok: false, reason: "No conversation has changed since the last review." };
   },
@@ -371,6 +371,7 @@ const RUN_LIMIT_MS = 10 * 60_000;
 
 export async function runSchedule(s: Schedule, signal?: AbortSignal): Promise<{ thread: string; summary: string }> {
   const dir = spaceDir(s.space);
+  const { pick } = effectivePick(s.space);
   const thread = create(s.space);
   const run = claim(turnKey(s.space, thread));
   if (!run) throw new Refusal("That conversation is busy.");
@@ -379,7 +380,9 @@ export async function runSchedule(s: Schedule, signal?: AbortSignal): Promise<{ 
   const timer = setTimeout(stop, RUN_LIMIT_MS);
   const events = new CollectingChannel<AgentEvent>();
   try {
-    await runOwnTurn({ space: s.space, thread, provider: forSpace(s.space), events, run, mode: { kind: "prompt", prompt: s.prompt, attachments: [] }, unattended: true });
+    // Kept with the conversation, so carrying it on answers with the model that began it.
+    writePickRawIn(dir, thread, pick);
+    await runUnattendedTurn({ space: s.space, thread, prompt: s.prompt, pick, events, run });
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);
@@ -410,7 +413,7 @@ export function scheduleJobs(): JobDef[] {
       defaultOn: true,
       optional: false,
       model: true,
-      ready: () => providerReady(s.space),
+      ready: () => pickedReady(s.space),
       run: async (signal) => (await runSchedule(s, signal)).summary,
     }));
 }

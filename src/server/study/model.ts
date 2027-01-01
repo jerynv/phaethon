@@ -10,6 +10,8 @@ import { homeDir } from "../env.ts";
 import { completeSeesPictures, completeText } from "../providers/complete.ts";
 import type { Block } from "../core/thread.ts";
 import { Refusal } from "../rpc/registry.ts";
+import { NO_MODEL } from "../providers/presets.ts";
+import { readyFallbackCandidates } from "../agent/fallback.ts";
 import { readSettings, type VaultSettings } from "../settings/settings.ts";
 import { readSpaceMeta } from "../spaces/meta.ts";
 import type { Effort } from "../providers/types.ts";
@@ -41,7 +43,7 @@ export interface Model {
 /** Checks a JSON reply; throws a string saying what's wrong with it. */
 export type Validate<T> = (v: unknown) => T;
 
-export const NO_MODEL = "No model is set up: add an API key in Settings, or switch to Claude Code.";
+export { NO_MODEL };
 export const MISSING_CLI_MESSAGE = "Claude Code was not found. Install it, then connect it in Settings › AI & Models.";
 export const NOT_LOGGED_IN_MESSAGE = "Claude Code isn’t signed in. Sign in to this connection in Settings › AI & Models, then retry.";
 /** Longest a single CLI call may take. */
@@ -79,8 +81,8 @@ export class ApiModel implements Model {
     readonly space: string,
     readonly model: string | undefined,
     private readonly signal?: AbortSignal,
-    /** Asked instead when no provider is set up (Rust: Claude Code when installed). */
-    private readonly fallback?: () => Model | null,
+    /** Asked instead when this provider isn't set up. */
+    private readonly fallback?: () => Promise<Model | null>,
     /** The effort picked with the model; Study's work is reasoning work, so high by default. */
     private readonly effort: Effort = "high",
   ) {}
@@ -96,7 +98,7 @@ export class ApiModel implements Model {
     } catch (e) {
       const m = errText(e);
       if (e instanceof Refusal && (m === NO_MODEL || /\bkey\b/i.test(m))) {
-        const other = this.fallback?.();
+        const other = await this.fallback?.();
         if (other) return other.complete(system, user);
       }
       throw m;
@@ -695,8 +697,8 @@ function reasoningOf(space: string, cli: Cli, model: string | null): string | nu
 
 /**
  * The model for `space`: the vault's CLI when it uses one; otherwise
- * Phaethon's own provider, falling back to Claude Code (when installed) if no
- * provider is set up. The CLI model and reasoning are captured now, so a
+ * Phaethon's own provider, falling back to another ready model (any provider
+ * or coding agent) if that one isn't set up and automatic fallback is on. The CLI model and reasoning are captured now, so a
  * settings change doesn't affect a workflow (or its retry) already running.
  *
  * With `pick` (a choice made in the UI, threads/pick.ts), that backend, model
@@ -724,31 +726,23 @@ export function modelForSpace(space: string, signal?: AbortSignal, pick?: ModelP
     if (signal) setup.signal = signal;
     return setup;
   };
-  const claude = (): CliModel | null => {
-    try {
-      requireHome(settings, selectedInstance(settings, "claude"));
-    } catch {
-      return null;
-    }
-    const s = setupFor("claude");
-    return s ? new CliModel(s) : null;
-  };
-  if (backendCli === "claude") {
-    const m = claude();
-    if (!m) throw MISSING_CLI_MESSAGE;
-    return m;
-  }
   if (backendCli) {
     const s = setupFor(backendCli);
     if (!s) throw MISSING[backendCli];
-    return new OtherCliModel(backendCli, s);
+    return backendCli === "claude" ? new CliModel(s) : new OtherCliModel(backendCli, s);
   }
+  const another = async (): Promise<Model | null> => {
+    if (!settings.autoFallback) return null;
+    const [next] = await readyFallbackCandidates({ backend: "phaethon", model: pick?.model ?? null, effort: null });
+    if (!next) return null;
+    return next.backend === "phaethon" ? new ApiModel(space, next.model ?? undefined, signal) : modelForSpace(space, signal, next);
+  };
   if (pick) {
     const effort = pick.effort === "low" || pick.effort === "medium" || pick.effort === "high" ? pick.effort : undefined;
-    return new ApiModel(space, pick.model ?? undefined, signal, claude, effort);
+    return new ApiModel(space, pick.model ?? undefined, signal, another, effort);
   }
   const ref = typeof readSpaceMeta(space).model === "string" ? (readSpaceMeta(space).model as string) : undefined;
-  return new ApiModel(space, ref, signal, claude);
+  return new ApiModel(space, ref, signal, another);
 }
 
 // ---- JSON answers -----------------------------------------------------------------

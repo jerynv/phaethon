@@ -137,7 +137,7 @@ export const useCatalog = create<Catalog>((set, get) => ({
       const activeGroupId = settings.backend === "phaethon" ? settings.provider : settings.backend;
 
       const own: CatalogGroup[] = settings.providers
-        .filter((p) => isAdded(p) || p.id === settings.provider || p.id === "anthropic")
+        .filter((p) => isAdded(p) || p.id === settings.provider)
         .map((p) => {
           const old = prev.get(p.id);
           const chosen = providerModel(p, settings);
@@ -223,10 +223,10 @@ if (typeof window !== "undefined") {
   window.addEventListener(SETTINGS_CHANGED_EVENT, () => void useCatalog.getState().load(true));
 }
 
-/** The group a pick belongs to (its provider, or its coding agent). */
+/** The group a pick belongs to (its provider, or its coding agent); "" while no provider is set up. */
 export function groupIdOf(pick: ModelPick): string {
   if (pick.backend !== "phaethon") return pick.backend;
-  return pick.model ? splitRef(pick.model).provider : (useCatalog.getState().settings?.provider ?? "anthropic");
+  return pick.model ? splitRef(pick.model).provider : (useCatalog.getState().settings?.provider ?? "");
 }
 
 /** The catalog row for a pick, if it's loaded. */
@@ -238,7 +238,7 @@ export function findModel(groups: CatalogGroup[], pick: ModelPick): CatalogModel
 export function pickName(groups: CatalogGroup[], pick: ModelPick): string {
   const found = findModel(groups, pick);
   if (found) return found.name;
-  if (pick.backend === "phaethon") return pick.model ? cleanModelTitle(readableModel(splitRef(pick.model).model), splitRef(pick.model).model) : "Default model";
+  if (pick.backend === "phaethon") return pick.model ? cleanModelTitle(readableModel(splitRef(pick.model).model), splitRef(pick.model).model) : "Choose a model";
   const cli = pick.backend.slice(0, -4) as "claude" | "codex" | "gemini";
   return pick.model ? cleanModelTitle(readableModel(pick.model), pick.model) : `${friendlyCliName(cli, useCatalog.getState().settings?.school)} default`;
 }

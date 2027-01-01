@@ -46,9 +46,10 @@ export type ProviderInfo = {
 /** `SettingsView` from the core. */
 export type Settings = {
   backend: Backend;
-  hasAnthropicKey: boolean;
-  model: string;
-  provider: ProviderId;
+  /** The model saved for Anthropic, when that provider is used; null for its default. */
+  model: string | null;
+  /** The provider Phaethon's own agent uses; null while none is set up. */
+  provider: ProviderId | null;
   /** The vault default as a reference ("provider:model", plain for Anthropic); null while none is chosen. */
   defaultModel: string | null;
   providerReady: boolean;
@@ -118,8 +119,8 @@ export const signInReallms = (useSavedCredentials?: boolean) =>
   );
 /** Checks a key with one cheap request to that provider only, without saving it. */
 export const checkApiKey = (provider: ProviderId, key: string) =>
-  invoke<KeyCheck>("api_key_check", provider === "anthropic" ? { key } : { key, provider });
-export const listModels = (provider: ProviderId) => invoke<ModelInfo[]>("models_list", provider === "anthropic" ? {} : { provider });
+  invoke<KeyCheck>("api_key_check", { key, provider });
+export const listModels = (provider: ProviderId) => invoke<ModelInfo[]>("models_list", { provider });
 export const providerStatus = (provider: ProviderId) => invoke<ServerStatus>("provider_status", { provider });
 
 export const listSpaces = () => invoke<SpaceView[]>("spaces_list");

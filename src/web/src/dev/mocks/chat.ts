@@ -672,7 +672,6 @@ export default {
   ],
   settings_get: () => ({
     backend: hash.get("backend") ?? "phaethon",
-    hasAnthropicKey: true,
     model: "claude-sonnet-5-5",
     provider: "anthropic",
     defaultModel: "claude-sonnet-5-5",

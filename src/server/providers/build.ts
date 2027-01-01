@@ -1,17 +1,13 @@
-import { keychainGet, providerAccount } from "../core/secrets.ts";
 import { stringMap, readSettings, type Backend, type VaultSettings } from "../settings/settings.ts";
 import { effectivePick } from "../threads/pick.ts";
 import { Anthropic } from "./anthropic.ts";
 import { FakeProvider, fakeScriptPath } from "./fake.ts";
 import { OpenAiCompatible } from "./openai.ts";
-import { baseUrl, chosen, chosenModel, jwtExpiry, keyFor, keyedIds, modelForSpace, parseRef, PRESETS, type ModelRef, type Preset } from "./presets.ts";
+import { baseUrl, chosen, chosenModel, jwtExpiry, keyFor, keyedIds, modelForSpace, parseRef, PRESETS, readKey, type ModelRef, type Preset } from "./presets.ts";
 import type { Provider, Sees } from "./types.ts";
 import { sees as modelSight } from "./vision.ts";
 
-/** Reads a provider's saved key from the vault's keychain namespace. */
-export function readKey(id: string): string | null {
-  return keychainGet(providerAccount(id));
-}
+export { readKey };
 
 /** A provider for one model reference. Throws a Refusal (shown as `noApiKey`) when it can't be used. */
 export function providerFor(ref: ModelRef, settings: VaultSettings = readSettings()): Provider {
@@ -72,7 +68,7 @@ export function sightFor(space: string, thread?: string | null): Sight {
     const s = modelSight(ref.provider.id, baseUrl(settings, ref.provider), ref.model);
     return { sees: s, model: ref.model, shown: s === "yes" };
   } catch {
-    return { sees: "unknown", model: chosen(settings).name, shown: false };
+    return { sees: "unknown", model: chosen(settings)?.name ?? "none chosen", shown: false };
   }
 }
 
@@ -120,8 +116,9 @@ function savedKey(id: string): { has: boolean; expiresAt: number | null } {
 }
 
 /**
- * The provider half of `settings_get` (storage's command merges this in):
- * `{hasAnthropicKey, model, provider, defaultModel, providerReady, providers}`.
+ * The provider half of `settings_get` (storage's command merges this in;
+ * `provider` is null while none is set up):
+ * `{model, provider, defaultModel, providerReady, providers}`.
  */
 export function providerSettingsView(settings: VaultSettings = readSettings()) {
   const keyed = new Set(keyedIds());
@@ -151,16 +148,15 @@ export function providerSettingsView(settings: VaultSettings = readSettings()) {
       keysUrl: p.keysUrl,
       keyPrefix: p.keyPrefix,
       keyExpiresAt: saved.expiresAt,
-      ready: baseOk && (p.key !== "required" || k || (fake && p.id === current.id)),
+      ready: baseOk && (p.key !== "required" || k || (fake && p.id === current?.id)),
     };
   });
-  const view = providers.find((v) => v.id === current.id)!;
+  const view = providers.find((v) => v.id === current?.id);
   return {
-    hasAnthropicKey: providers.find((v) => v.id === "anthropic")!.hasKey,
     model: settings.model,
-    provider: current.id,
-    defaultModel: chosenModel(settings, current) ?? null,
-    providerReady: view.ready,
+    provider: current?.id ?? null,
+    defaultModel: (current && chosenModel(settings, current)) ?? null,
+    providerReady: view?.ready ?? false,
     providers,
   };
 }

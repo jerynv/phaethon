@@ -6,7 +6,7 @@ import { telemetry } from "../telemetry/client.ts";
 import * as anthropic from "./anthropic.ts";
 import * as openai from "./openai.ts";
 import { readKey } from "./build.ts";
-import { baseUrl, bindCustomKey, checkBase, isValidCompatModel, isValidModelId, keyFor, keyProblem, presetOrRefuse } from "./presets.ts";
+import { baseUrl, bindCustomKey, checkBase, isValidCompatModel, isValidModelId, keyFor, keyProblem, parseRef, presetOrRefuse } from "./presets.ts";
 import { signInReallms } from "./reallms-login.ts";
 
 /**
@@ -22,6 +22,19 @@ async function settingsWrite(f: () => void): Promise<null> {
     throw new Refusal(`Could not save the setting: ${messageOf(e)}`);
   }
   return null;
+}
+
+/**
+ * A provider was removed (its key, or a keyless server's model): it stops being
+ * the default and the model new chats and schedules start with, so they move to
+ * whatever else is set up instead of asking for what was just taken away.
+ */
+function forget(id: string): void {
+  const s = readSettings();
+  const last = s.lastModel as { backend?: unknown; model?: unknown } | undefined;
+  const picked = last?.backend === "phaethon" && typeof last.model === "string" && parseRef(last.model)?.provider.id === id;
+  if (s.provider !== id && !picked) return;
+  updateSettings({ ...(s.provider === id ? { provider: null } : {}), ...(picked ? { lastModel: null } : {}) });
 }
 
 commands({
@@ -43,6 +56,7 @@ commands({
     else delete models[p.id];
     return settingsWrite(() => {
       updateSettings({ providerModels: models });
+      if (!m && p.key !== "required") forget(p.id);
       telemetry.capture("usage", "action_completed", {
         action: "model_switched",
         provider: p.id,
@@ -99,12 +113,13 @@ commands({
   api_key_clear: ({ provider }: { provider: unknown }) => {
     const p = presetOrRefuse(provider);
     keychainDelete(providerAccount(p.id));
+    if (p.key === "required") forget(p.id);
     telemetry.capture("usage", "action_completed", { action: "api_key_cleared", provider: p.id });
     return null;
   },
 
-  api_key_check: async ({ key, provider }: { key: unknown; provider?: unknown }) => {
-    const p = presetOrRefuse(provider ?? "anthropic");
+  api_key_check: async ({ key, provider }: { key: unknown; provider: unknown }) => {
+    const p = presetOrRefuse(provider);
     if (typeof key !== "string") return { ok: false, problem: "format", message: "That does not look like an API key." };
     const started = performance.now();
     const res = p.id === "anthropic" ? await anthropic.checkKey(baseUrl(readSettings(), p), key) : await openai.checkKey(p, baseUrl(readSettings(), p), key);
@@ -179,8 +194,8 @@ commands({
     return { ...res, defaultModel };
   },
 
-  models_list: async ({ provider }: { provider?: unknown }) => {
-    const p = presetOrRefuse(provider ?? "anthropic");
+  models_list: async ({ provider }: { provider: unknown }) => {
+    const p = presetOrRefuse(provider);
     const settings = readSettings();
     if (p.id === "anthropic") {
       let key: string | undefined;

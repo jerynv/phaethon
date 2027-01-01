@@ -215,8 +215,14 @@ describe("a turn over HTTP", () => {
     expect(fs.existsSync(path.join(spaceDir("school"), ".phaethon", "threads", "..x.json"))).toBe(false);
   });
 
-  it("reports a missing key and an invalid space", async () => {
+  it("reports that nothing is set up, a missing key and an invalid space", async () => {
     resetMemoryKeychain();
+    // Nothing chosen: no provider is named. One chosen: what that one needs.
+    expect(await send({ prompt: "x" })).toEqual([
+      { kind: "error", code: "noApiKey", message: "No model is set up yet. Choose one in Settings › AI & Models." },
+      { kind: "end", sessionId: null },
+    ]);
+    updateSettings({ provider: "anthropic" });
     expect(await send({ prompt: "x" })).toEqual([
       { kind: "error", code: "noApiKey", message: "Add your Anthropic API key in Settings to start." },
       { kind: "end", sessionId: null },

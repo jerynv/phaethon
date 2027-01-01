@@ -411,7 +411,7 @@ function SchedulesGroup({ jobs, spaces, running, mark }: { jobs: Loaded<JobView[
             New schedule
           </Button>
         }
-        note="Runs happen while Phaethon is open. A run can’t approve anything, so it only reads and drafts."
+        note="Runs happen while Phaethon is open, with the model you last picked for a chat. A run can’t approve anything, so it only reads and drafts, though Antigravity can still change files in the space."
       >
         <Loader state={schedules} errorTitle="Couldn’t read your schedules" skeleton={<SkeletonCard rows={2} className="rounded-none border-0" />}>
           {(list) =>

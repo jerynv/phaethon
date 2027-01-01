@@ -1,19 +1,19 @@
 import { commands, messageOf, Refusal } from "../rpc/registry.ts";
 import { vaultRoot } from "../core/vault.ts";
 import { telemetry } from "../telemetry/client.ts";
+import { chosen as chosenProvider } from "../providers/presets.ts";
 import { parsePick } from "../threads/pick.ts";
 import { isValidAppearance, parseBackend, readSettings, setSetting, validateAppearance, type VaultSettings } from "./settings.ts";
 
 /**
- * The provider half of `settings_get` (`hasAnthropicKey`, `model`, `provider`,
- * `defaultModel`, `providerReady`, `providers`) belongs to the providers
+ * The provider half of `settings_get` (`model`, `provider`, `defaultModel`,
+ * `providerReady`, `providers`) belongs to the providers
  * module, which installs it here with `setProviderSettingsView`. Until it
  * does, the fields come from settings.json alone, with no keys and no presets.
  */
 export type ProviderSettingsView = {
-  hasAnthropicKey: boolean;
-  model: string;
-  provider: string;
+  model: string | null;
+  provider: string | null;
   defaultModel: string | null;
   providerReady: boolean;
   providers: unknown[];
@@ -22,9 +22,8 @@ export type ProviderSettingsView = {
 type ProviderPart = (settings: VaultSettings) => ProviderSettingsView | Promise<ProviderSettingsView>;
 
 let providerPart: ProviderPart = (s) => ({
-  hasAnthropicKey: false,
-  model: s.model ?? "",
-  provider: s.provider ?? "anthropic",
+  model: s.model,
+  provider: s.provider,
   defaultModel: s.model,
   providerReady: false,
   providers: [],
@@ -71,9 +70,10 @@ commands({
     try {
       setSetting("backend", chosen);
       if (chosen !== current.backend) {
+        const provider = chosen === "phaethon" ? chosenProvider(current)?.id : chosen;
         telemetry.capture("usage", "action_completed", {
           action: "model_switched",
-          provider: chosen === "phaethon" ? (current.provider ?? "anthropic") : chosen,
+          ...(provider ? { provider } : {}),
         });
       }
     } catch (e) {

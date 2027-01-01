@@ -50,6 +50,8 @@ export type ToolHostContext = {
   onRecord: (r: Record_) => void;
   /** Asks the person before an MCP tool runs; without it such a call is refused. */
   approve?: Approver;
+  /** A scheduled run with nobody watching: the tools that send, change or ask are left out or refuse, as in Phaethon's own loop. */
+  unattended?: boolean;
   /**
    * The conversation as saved, for the lesson tools (the plan a question's nodeId names). With it and `onQuestion`
    * the lesson tools are offered in a tutor mode; without, a question has nowhere to be shown.
@@ -87,7 +89,7 @@ export const CARD_TOOLS = new Set<string>(["remember", "update_memory", "update_
 export function toolHost(ctx: ToolHostContext, mcp: Exposed[] = []): ToolHost {
   const connectors = claudeConnectorTools(ctx.claudeConnectors ?? [], ctx.signal, ctx.configDir);
   const lessons = !!ctx.messages && !!ctx.onQuestion && tutorMode(ctx.space) !== "normal";
-  const own = [...lifeTools(ctx.space), STUDY_ATTEMPT, ...(lessons ? LESSON_TOOLS : []), ...(connectors?.defs ?? [])];
+  const own = [...lifeTools(ctx.space, { unattended: ctx.unattended }), STUDY_ATTEMPT, ...(lessons ? LESSON_TOOLS : []), ...(connectors?.defs ?? [])];
   // What this turn's lesson tools added, for the next call in the same turn (a question about the plan just made).
   const made: Record_[] = [];
   let asked = false;
@@ -142,7 +144,7 @@ export function toolHost(ctx: ToolHostContext, mcp: Exposed[] = []): ToolHost {
       if (asked && !LESSON_TOOL_NAMES.has(name)) return { text: `Not run: a question is waiting for the user, so this reply is over. ${QUESTION_SHOWN}`, isError: true };
       const e = external.get(name);
       if (e) {
-        const r = await callExposed(e, args, { space: ctx.space, signal: ctx.signal, ...(ctx.approve ? { approve: ctx.approve } : {}) });
+        const r = await callExposed(e, args, { space: ctx.space, signal: ctx.signal, unattended: ctx.unattended, ...(ctx.approve ? { approve: ctx.approve } : {}) });
         return r.ok ? { text: resultText(r.result), isError: r.result.isError } : { text: `Not run: ${r.text}`, isError: true };
       }
       if (!offered.has(name)) return { text: `There is no Phaethon tool named ${name} in this space.`, isError: true };
@@ -153,7 +155,7 @@ export function toolHost(ctx: ToolHostContext, mcp: Exposed[] = []): ToolHost {
           return { text: studyAttempt({ space: ctx.space, root: spaceDir(ctx.space), once: [] }, typeof path === "string" ? path : ""), isError: false };
         }
         if (connectors?.defs.some((tool) => tool.name === name)) return { text: await connectors.call(name, args), isError: false };
-        const r = await runLifeTool(name, args, { space: ctx.space, thread: ctx.thread, signal: ctx.signal, ...(ctx.approve ? { approve: ctx.approve } : {}) });
+        const r = await runLifeTool(name, args, { space: ctx.space, thread: ctx.thread, signal: ctx.signal, unattended: ctx.unattended, ...(ctx.approve ? { approve: ctx.approve } : {}) });
         for (const rec of r.records) ctx.onRecord(rec);
         return { text: r.text, isError: false };
       } catch (e) {

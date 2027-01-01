@@ -52,12 +52,18 @@ export type CliTurnRequest = {
   /** The space's reasoning level; read from `space.json` when undefined. */
   reasoning?: string | null;
   fullAccess: boolean;
+  /** A scheduled run with nobody watching: no approvals, no questions, and Phaethon's tools only read and draft. */
+  unattended?: boolean;
   /**
    * The student's answer to the question this conversation is waiting on (check, explain_back), in place of a
    * message: it is graded and saved as that call's result, and the CLI is told how it went. `prompt` is unused.
    */
   answer?: { call: Block; answer: LessonAnswer };
 };
+
+/** Told to a coding agent in a scheduled run, as its own section so it goes when the person carries the conversation on. */
+export const UNATTENDED_NOTE =
+  "# Scheduled run\n\nThis message is a task the user scheduled, and nobody is watching it run. Nobody can answer a question or approve anything, so don't ask: do what you can by reading and drafting, and put the result, and anything that needs the user, in your reply. Don't change files. When the user writes here themselves, this no longer applies.";
 
 /** In front of a message sent while a question was waiting: the coding agent was told the next message would be the answer. */
 export const MOVED_ON_NOTE = "(The user didn’t answer the question you asked. They sent this instead, so that question is closed.)";
@@ -247,7 +253,8 @@ async function turn(req: CliTurnRequest, emit: (e: AgentEvent) => void, run: Run
   }
   const tag = sessionTag(cli, req.configDir);
   let resume = readCliSession(req.spaceDir, req.thread, tag);
-  const mode = systemText({ thread: req.thread, space: req.space, spaceDir: req.spaceDir, workingDir, fullAccess: req.fullAccess, turn: cliTurn(req.answer ? ask : req.prompt, msgs), folders: req.addDirs });
+  const instructions = systemText({ thread: req.thread, space: req.space, spaceDir: req.spaceDir, workingDir, fullAccess: req.fullAccess, turn: cliTurn(req.answer ? ask : req.prompt, msgs), folders: req.addDirs });
+  const mode = req.unattended ? `${instructions}\n\n${UNATTENDED_NOTE}` : instructions;
   const dirs = req.addDirs.map((d) => d.path);
   if (external && !req.fullAccess && !dirs.includes(req.spaceDir)) dirs.push(req.spaceDir);
   const granted: Granted = [...req.addDirs];
@@ -286,12 +293,16 @@ async function turn(req: CliTurnRequest, emit: (e: AgentEvent) => void, run: Run
       lifeRecords.push(r);
       emit({ kind: "record", record: r as UiRecord });
     },
-    approve: approver(emit, turnKey(req.space, req.thread), run.abort.signal),
-    messages: () => msgs,
-    onQuestion: (call, event) => {
-      question = call;
-      emit(event);
-    },
+    ...(req.unattended
+      ? { unattended: true }
+      : {
+          approve: approver(emit, turnKey(req.space, req.thread), run.abort.signal),
+          messages: () => msgs,
+          onQuestion: (call: Block, event: AgentEvent) => {
+            question = call;
+            emit(event);
+          },
+        }),
   }, servers);
   // Claude Code and Antigravity reach the same tools over local MCP, open for this turn only.
   const mcp = cli === "codex" ? undefined : await openMcpForTurn(tools).catch((e) => (coreLog.warn("Phaethon's tools couldn't be offered over MCP", { error: String(e) }), undefined));

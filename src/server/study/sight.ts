@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { appFiles } from "../core/vault.ts";
+import { chosen, defaultRef, parseRef } from "../providers/presets.ts";
 import { readSettings } from "../settings/settings.ts";
 import { readSpaceMeta } from "../spaces/meta.ts";
 import type { ModelPick } from "../threads/pick.ts";
@@ -130,8 +131,6 @@ export function sees(provider: string, base: string, model: string): Sees {
   return knownSees(provider, base, model) ?? modelSees(provider, model);
 }
 
-const PROVIDER_NAMES: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", openrouter: "OpenRouter", ollama: "Ollama" };
-
 /**
  * The space's model as Study will ask it, without reading the keychain. The
  * real provider/model resolution belongs to the agent worker's providers
@@ -147,26 +146,16 @@ export function sightForSpace(space: string, pick?: ModelPick | null): Sight {
     case "gemini-cli":
       return { sees: "yes", model: "Antigravity", shown: false };
   }
-  let provider = typeof settings.provider === "string" && settings.provider ? settings.provider : "anthropic";
-  let model: string | null = null;
-  let ref: unknown = null;
+  let own: unknown = null;
   try {
-    ref = pick ? pick.model : readSpaceMeta(space).model;
+    own = pick ? pick.model : readSpaceMeta(space).model;
   } catch {
-    ref = null;
+    own = null;
   }
-  if (typeof ref === "string" && ref.includes(":")) {
-    const i = ref.indexOf(":");
-    provider = ref.slice(0, i);
-    model = ref.slice(i + 1) || null;
-  }
-  if (!model) {
-    const per = settings.providerModels;
-    const fromMap = per && typeof per === "object" ? (per as Record<string, unknown>)[provider] : undefined;
-    if (typeof fromMap === "string" && fromMap) model = fromMap;
-    else if (provider === "anthropic" && typeof settings.model === "string" && settings.model) model = settings.model;
-  }
-  if (!model) return { sees: "unknown", model: PROVIDER_NAMES[provider] ?? provider, shown: false };
+  const ref = (typeof own === "string" ? parseRef(own) : undefined) ?? defaultRef(settings);
+  if (!ref) return { sees: "unknown", model: chosen(settings)?.name ?? "none chosen", shown: false };
+  const provider = ref.provider.id;
+  const model = ref.model;
   const urls = settings.providerUrls;
   const base = urls && typeof urls === "object" && typeof (urls as Record<string, unknown>)[provider] === "string" ? ((urls as Record<string, string>)[provider] as string) : "";
   const s = sees(provider, base, model);

@@ -118,7 +118,6 @@ if (hash.has("many")) {
 
 const settings = {
   backend: "phaethon",
-  hasAnthropicKey: false,
   model: null,
   provider: "anthropic",
   defaultModel: null,

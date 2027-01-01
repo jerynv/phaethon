@@ -14,7 +14,7 @@ export type ErrorView = {
 export function describeAgentError(code: ErrorCode | "ipc", retryAfterSecs?: number): ErrorView {
   switch (code) {
     case "noApiKey":
-      return { title: "This model needs an API key", tone: "warning", action: { label: "Add a key", kind: "providers" } };
+      return { title: "This model isn’t set up yet", tone: "warning", action: { label: "Open AI & Models", kind: "providers" } };
     case "apiKey":
       return { title: "Your API key wasn’t accepted", tone: "error", action: { label: "Check key", kind: "providers" } };
     case "billing":

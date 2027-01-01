@@ -172,7 +172,6 @@ function settingsView() {
   const defaultModel = chosen.model ? (chosen.id === "anthropic" ? chosen.model : `${chosen.id}:${chosen.model}`) : null;
   return {
     backend: settings.backend,
-    hasAnthropicKey: prov.anthropic.hasKey,
     model: settings.anthropicModel ?? "claude-opus-5-5",
     provider: settings.provider,
     defaultModel,
@@ -276,7 +275,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (u && !/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(u)) throw "That isn’t an address Phaethon can use. It looks like http://127.0.0.1:11434/v1 or https://example.com/v1.";
     prov[provider as ProviderId].url = u ? u.replace(/\/$/, "") : null;
   },
-  async api_key_check({ key, provider = "anthropic" }) {
+  async api_key_check({ key, provider }) {
     await wait(700);
     const p = PRESETS.find((x) => x.id === provider)!;
     const k = String(key);
@@ -304,7 +303,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (!prov.reallms.model) prov.reallms.model = "glm-5.3-flash";
     return { keyExpiresAt: Date.now() + 6 * 86_400_000 + 3_600_000, defaultModel: prov.reallms.model };
   },
-  async models_list({ provider = "anthropic" }) {
+  async models_list({ provider }) {
     await wait(provider === "anthropic" ? 300 : 650);
     if (provider === "anthropic") return ANTHROPIC_MODELS;
     if (provider === "openrouter") return OPENROUTER_MODELS;

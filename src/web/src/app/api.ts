@@ -79,7 +79,6 @@ export type CoreInfo = { version: string; platform: string; desktop: boolean; me
 export type SettingsView = {
   backend?: string;
   providerReady?: boolean;
-  hasAnthropicKey?: boolean;
   appearance?: unknown;
   vaultPath?: string;
   version?: string;

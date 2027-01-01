@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
 import { expect, openSettings, startCore, test, type Core } from "./core";
+import { nodeCli } from "../tests/cli";
 import { seedLife } from "./fixtures/life";
 
 /**
@@ -105,6 +107,35 @@ test("automations: a schedule from friendly words, with its live hint and an err
   await expect(page.getByText("Every day at 9:15 PM")).toBeVisible();
   await page.getByRole("button", { name: "Create schedule" }).click();
   await expect.poll(() => json(path.join(vault, ".phaethon/schedules.json")).schedules.find((s: { title: string }) => s.title === "Evening review")?.cron).toBe("15 21 * * *");
+});
+
+test("automations: a schedule runs on the coding agent that was picked, and never asks for another provider's key", async ({ page }) => {
+  const win = process.platform === "win32";
+  const fake = pathToFileURL(path.join(import.meta.dirname, "../src/server/cli/__tests__/fakes/fake-gemini.mjs")).href;
+  core = await startCore({
+    setup: (home) => {
+      seedLife(home);
+      nodeCli(path.join(home, "bin"), "gemini", `import ${JSON.stringify(fake)};\n`);
+      fs.mkdirSync(path.join(home, "fake"), { recursive: true });
+    },
+    env: { PHAETHON_FAKE_MAIL: "__HOME__/fake-mail.json", FAKE_DIR: win ? "__HOME__\\fake" : "__HOME__/fake", PHAETHON_GEMINI_BIN: win ? "__HOME__\\bin\\gemini.cmd" : "__HOME__/bin/gemini" },
+  });
+  // Nothing set up: it says so, and names no provider.
+  await core.open(page);
+  await openSettings(page, "Automations");
+  await expect(page.getByText("Waiting: No model is set up yet. Choose one in Settings › AI & Models.").first()).toBeVisible();
+  await expect(page.getByText(/Anthropic/)).toHaveCount(0);
+
+  // Antigravity picked, with no API provider set.
+  const settings = path.join(core.home, "Phaethon", "default", ".phaethon", "settings.json");
+  fs.writeFileSync(settings, JSON.stringify({ backend: "gemini-cli", lastModel: { backend: "gemini-cli", model: null, effort: null } }));
+  await page.reload();
+  await openSettings(page, "Automations");
+  await expect(page.getByText(/No model is set up|API key/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Run Morning inbox check now" }).click();
+  await expect(page.getByText(/Wrote “Morning inbox check/).first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("automations.png") });
+  expect(fs.readdirSync(path.join(core.home, "fake")).length).toBeGreaterThan(0);
 });
 
 test("a section you come back to shows at once, with no loading state", async ({ page }) => {

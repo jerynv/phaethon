@@ -119,7 +119,7 @@ describe("a run's stages", () => {
 
 describe("failures say what to do", () => {
   test("by what went wrong", () => {
-    expect(advice("No model is set up: add an API key in Settings, or switch to Claude Code.", true).action).toBe("model");
+    expect(advice("No model is set up yet. Choose one in Settings › AI & Models.", true).action).toBe("model");
     expect(advice("I couldn’t find what Test 1 covers in your materials, so I haven’t made anything: I won’t guess.", true).action).toBe("scope");
     expect(advice("Nothing passed the check against your notes, so nothing was saved.", false)).toMatchObject({ action: "focus", title: "Couldn’t make the cards from this" });
     expect(advice("Phaethon’s core stopped answering before it finished.", true).action).toBe("retry");

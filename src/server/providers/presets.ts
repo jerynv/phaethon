@@ -2,6 +2,8 @@ import { Refusal } from "../rpc/registry.ts";
 import { stringMap, readSettings, type VaultSettings } from "../settings/settings.ts";
 import { readSpaceMeta } from "../spaces/meta.ts";
 import { byteLength } from "../core/fsx.ts";
+import { keychainGet, providerAccount } from "../core/secrets.ts";
+import { fakeScriptPath } from "./fake.ts";
 
 /**
  * The providers Phaethon's own agent can use, how a model is named, and the
@@ -50,7 +52,11 @@ export const PRESETS: Preset[] = [
   p("custom", "Your own server", "", "optional", false, true, "", "", "/models"),
 ];
 
+/** The Anthropic model when Anthropic is the provider and none is chosen for it. */
 export const DEFAULT_MODEL = "claude-opus-5-5";
+
+/** Said when nothing has been set up to answer, whichever provider that will be. */
+export const NO_MODEL = "No model is set up yet. Choose one in Settings › AI & Models.";
 
 export function preset(id: string): Preset | undefined {
   return PRESETS.find((x) => x.id === id);
@@ -98,8 +104,47 @@ export function savedRef(ref: ModelRef): string {
   return ref.provider.id === "anthropic" ? ref.model : `${ref.provider.id}:${ref.model}`;
 }
 
-export function chosen(settings: VaultSettings = readSettings()): Preset {
-  return (settings.provider && preset(settings.provider)) || preset("anthropic")!;
+/** Reads a provider's saved key from the vault's keychain namespace. */
+export function readKey(id: string): string | null {
+  return keychainGet(providerAccount(id));
+}
+
+/** Whether `pre` could answer now: an address, a key where it needs one, and a model. */
+function isReady(settings: VaultSettings, pre: Preset): boolean {
+  if (!chosenModel(settings, pre)) return false;
+  try {
+    keyFor(pre, baseUrl(settings, pre), readKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasKey(pre: Preset): boolean {
+  if (pre.key === "none") return false;
+  try {
+    return readKey(pre.id) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The provider Phaethon's own agent uses: the one set in settings; when none
+ * is set, the one last picked for a conversation, else the first that is set
+ * up. Undefined when none is: no provider stands in for a missing choice.
+ */
+export function chosen(settings: VaultSettings = readSettings()): Preset | undefined {
+  const set = settings.provider ? preset(settings.provider) : undefined;
+  if (set) return set;
+  // A scripted provider (tests) answers whatever the vault has; it needs some name to answer under.
+  if (fakeScriptPath()) return preset("anthropic");
+  const last = settings.lastModel as { backend?: unknown; model?: unknown } | undefined;
+  if (last && last.backend === "phaethon" && typeof last.model === "string") {
+    const ref = parseRef(last.model);
+    if (ref && isReady(settings, ref.provider)) return ref.provider;
+  }
+  return PRESETS.find((p) => isReady(settings, p)) ?? PRESETS.find(hasKey);
 }
 
 export function chosenModel(settings: VaultSettings, pre: Preset): string | undefined {
@@ -110,8 +155,8 @@ export function chosenModel(settings: VaultSettings, pre: Preset): string | unde
 
 export function defaultRef(settings: VaultSettings = readSettings()): ModelRef | undefined {
   const pre = chosen(settings);
-  const model = chosenModel(settings, pre);
-  return model ? { provider: pre, model } : undefined;
+  const model = pre && chosenModel(settings, pre);
+  return pre && model ? { provider: pre, model } : undefined;
 }
 
 /** The space's own model, else the vault default. */
@@ -124,8 +169,9 @@ export function modelForSpace(space: string | undefined, settings: VaultSettings
     }
   }
   const ref = defaultRef(settings);
-  if (!ref) throw new Refusal(`Choose which ${chosen(settings).name} model answers, in Settings › AI & Models.`);
-  return ref;
+  if (ref) return ref;
+  const pre = chosen(settings);
+  throw new Refusal(pre ? `Choose which ${pre.name} model answers, in Settings › AI & Models.` : NO_MODEL);
 }
 
 // ---------------------------------------------------------------------------

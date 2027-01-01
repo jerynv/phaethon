@@ -19,7 +19,7 @@ import { workingDirFor } from "../workspace/workspace.ts";
 import { forSpace, providerFor } from "../providers/build.ts";
 import { keptAttachments as keptFrom, threadSummaryIn, toUi } from "../threads/store.ts";
 import { notifyLater } from "../background/background.ts";
-import { modelForSpace, parseRef, savedRef } from "../providers/presets.ts";
+import { chosen as chosenProvider, modelForSpace, parseRef, savedRef } from "../providers/presets.ts";
 import { readSettings } from "../settings/settings.ts";
 import { effectivePick, parsePick, savePick, type ModelPick } from "../threads/pick.ts";
 import { friendlyModelLabel, isFallbackEligible, readyFallbackCandidates, sameModelPick, shortFailureReason } from "./fallback.ts";
@@ -192,12 +192,12 @@ export async function agentSend(args: SendArgs, signal?: AbortSignal): Promise<v
   const chosenPm = switchedModel && chosen ? (() => {
     if (chosen.backend !== "phaethon") return { provider: chosen.backend, model: chosen.model ?? undefined };
     const ref = chosen.model ? parseRef(chosen.model) : undefined;
-    return ref ? { provider: ref.provider.id, model: ref.model } : { provider: readSettings().provider ?? "anthropic" };
+    return ref ? { provider: ref.provider.id, model: ref.model } : { provider: chosenProvider(readSettings())?.id };
   })() : null;
   if (chosenPm) {
     telemetry.capture("usage", "action_completed", {
       action: "model_switched",
-      provider: chosenPm.provider,
+      ...(chosenPm.provider ? { provider: chosenPm.provider } : {}),
       ...(chosenPm.model && isSafeTelemetryModel(chosenPm.model) ? { model: chosenPm.model } : {}),
     });
   }
@@ -246,7 +246,7 @@ export async function agentSend(args: SendArgs, signal?: AbortSignal): Promise<v
       const spaceRef = modelForSpace(space);
       return { provider: spaceRef.provider.id, model: spaceRef.model };
     } catch {
-      return { provider: settings.provider ?? "anthropic", ...(settings.model ? { model: settings.model } : {}) };
+      return { provider: chosenProvider(settings)?.id };
     }
   };
 

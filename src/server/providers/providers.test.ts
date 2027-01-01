@@ -5,7 +5,7 @@ import type { HostCookie, HostEventBody, HostOp, SignInPage } from "#shared/host
 import { tempHome } from "../../../tests/harness.ts";
 import { clearIuCredentials, saveIuCredentials } from "../core/iu-credentials.ts";
 import { ensureVault } from "../core/vault.ts";
-import { keychainGet, providerAccount, resetMemoryKeychain } from "../core/secrets.ts";
+import { keychainGet, keychainSet, providerAccount, resetMemoryKeychain } from "../core/secrets.ts";
 import { host, setHost, type Host } from "../host.ts";
 import { updateSettings, readSettings } from "../settings/settings.ts";
 import { Anthropic, betasFor, checkKey, claudeTraits, echoSafe, modelsOrFallback, requestBody, ANTHROPIC_BETAS } from "./anthropic.ts";
@@ -154,8 +154,29 @@ describe("model references and presets", () => {
   it("picks the space's model, else the default, else asks for one", () => {
     updateSettings({ provider: "openai", providerModels: {} });
     expect(() => modelForSpace(undefined)).toThrow("Choose which OpenAI model answers, in Settings › AI & Models.");
+    // No provider set and nothing set up: no provider is named, or asked for a key.
     updateSettings({ provider: null, model: null });
-    expect(modelForSpace(undefined).model).toBe("claude-opus-5-5");
+    expect(() => modelForSpace(undefined)).toThrow("No model is set up yet. Choose one in Settings › AI & Models.");
+    expect(providerSettingsView()).toMatchObject({ provider: null, defaultModel: null, providerReady: false });
+  });
+
+  it("uses whatever is set up when no provider was set, Anthropic included", () => {
+    updateSettings({ provider: null, model: null, providerModels: { ollama: "llama3.2:3b" } });
+    expect(modelForSpace(undefined)).toMatchObject({ provider: { id: "ollama" }, model: "llama3.2:3b" });
+    updateSettings({ providerModels: { groq: "llama-4" } });
+    keychainSet(providerAccount("groq"), "gsk_abcdefghijk");
+    expect(modelForSpace(undefined)).toMatchObject({ provider: { id: "groq" }, model: "llama-4" });
+    expect(providerSettingsView()).toMatchObject({ provider: "groq", providerReady: true });
+    // The last model picked for a chat comes before the order of the list.
+    keychainSet(providerAccount("anthropic"), "sk-ant-abcdefghijk");
+    expect(modelForSpace(undefined)).toMatchObject({ provider: { id: "anthropic" }, model: "claude-opus-5-5" });
+    updateSettings({ lastModel: { backend: "phaethon", model: "groq:llama-4", effort: null } });
+    expect(modelForSpace(undefined)).toMatchObject({ provider: { id: "groq" } });
+    // And a provider set in settings comes before both.
+    updateSettings({ provider: "anthropic" });
+    expect(modelForSpace(undefined)).toMatchObject({ provider: { id: "anthropic" } });
+    updateSettings({ provider: null, lastModel: null, providerModels: {} });
+    resetMemoryKeychain();
   });
 });
 
@@ -590,6 +611,20 @@ describe("commands", () => {
     updateSettings({ providerUrls: {} });
   });
 
+  it("removing the default provider moves on to what is still set up", async () => {
+    updateSettings({ provider: "anthropic", lastModel: { backend: "phaethon", model: "claude-opus-5-5", effort: null }, providerModels: { groq: "llama-4" } });
+    await call("api_key_set", { provider: "anthropic", key: "sk-ant-abcdefghijk" });
+    await call("api_key_set", { provider: "groq", key: "gsk_abcdefghijk" });
+    await call("api_key_clear", { provider: "anthropic" });
+    expect(readSettings().provider).toBeNull();
+    expect(readSettings().lastModel).toBeUndefined();
+    expect(modelForSpace(undefined)).toMatchObject({ provider: { id: "groq" }, model: "llama-4" });
+    await call("api_key_clear", { provider: "groq" });
+    updateSettings({ provider: "ollama", providerModels: { ollama: "llama3.2:3b" } });
+    await call("settings_set_provider_model", { provider: "ollama", model: null });
+    expect(providerSettingsView().provider).toBeNull();
+  });
+
   it("validates settings writes", async () => {
     await expect(call("settings_set_provider", { provider: "nope" })).rejects.toThrow("That isn’t a provider Phaethon knows.");
     await expect(call("settings_set_provider_model", { provider: "openai", model: "../x" })).rejects.toThrow("It’s one word");
@@ -602,7 +637,7 @@ describe("commands", () => {
     await call("settings_set_model", { model: null });
     expect(readSettings().model).toBeNull();
     await expect(call("provider_status", { provider: "openai" })).rejects.toThrow("Only a server on this computer or your own can be checked.");
-    const fallback = await call<{ id: string }[]>("models_list", {});
+    const fallback = await call<{ id: string }[]>("models_list", { provider: "anthropic" });
     expect(fallback.map((m) => m.id)).toContain("claude-opus-5-5");
   });
 });

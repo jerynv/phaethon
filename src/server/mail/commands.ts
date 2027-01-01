@@ -3,7 +3,7 @@ import { isValidSpaceId } from "../core/vault.ts";
 import { onStart, onStop } from "../lifecycle.ts";
 import { log } from "../log.ts";
 import { telemetry } from "../telemetry/client.ts";
-import { completeText } from "../providers/complete.ts";
+import { askPicked } from "../agent/picked.ts";
 import { listSpaces } from "../spaces/meta.ts";
 import { canSee, findByEmail } from "../people/people.ts";
 import { describeIn } from "../people/scope.ts";
@@ -264,32 +264,32 @@ commands({
 
   mail_draft_review: async ({ space, id }: { space: string; id: string }, ctx) => {
     const d = readDraft(space_(space), id);
-    const reply = await completeText({
+    const reply = await askPicked({
       space,
       ...(d.thread ? { thread: d.thread } : {}),
       system: REVIEW_SYSTEM,
-      messages: [{ role: "user", content: `${draftContext(d)}\n\n<email>\n${emailText(d)}\n</email>` }],
+      user: `${draftContext(d)}\n\n<email>\n${emailText(d)}\n</email>`,
       effort: "low",
       maxTokens: 800,
       signal: ctx.signal,
     });
-    return setReview(space, id, { ...parseReview(reply.text), at: Date.now() });
+    return setReview(space, id, { ...parseReview(reply), at: Date.now() });
   },
 
   mail_draft_rewrite: async ({ space, id, instruction }: { space: string; id: string; instruction: string }, ctx) => {
     const d = readDraft(space_(space), id);
     const ask = String(instruction ?? "").trim().slice(0, 500);
     if (!ask) throw new Refusal("Say how to change it.");
-    const reply = await completeText({
+    const reply = await askPicked({
       space,
       ...(d.thread ? { thread: d.thread } : {}),
       system: REWRITE_SYSTEM,
-      messages: [{ role: "user", content: `${draftContext(d)}\n\n<email>\n${emailText(d)}\n</email>\n\nRewrite the body: ${ask}` }],
+      user: `${draftContext(d)}\n\n<email>\n${emailText(d)}\n</email>\n\nRewrite the body: ${ask}`,
       effort: "low",
       maxTokens: 2000,
       signal: ctx.signal,
     });
-    const body = reply.text.trim();
+    const body = reply.trim();
     if (!body) throw new Refusal("The rewrite came back empty.");
     return updateDraft(space, id, { body });
   },

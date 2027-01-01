@@ -100,7 +100,7 @@ describe("sight", () => {
     fs.writeFileSync(settings, JSON.stringify({ backend: "phaethon", provider: "openai", providerModels: { openai: "gpt-3.5-turbo" } }));
     expect(sightForSpace("school")).toEqual({ sees: "no", model: "gpt-3.5-turbo", shown: false });
     fs.writeFileSync(settings, JSON.stringify({ backend: "phaethon" }));
-    expect(sightForSpace("school")).toEqual({ sees: "unknown", model: "Anthropic", shown: false });
+    expect(sightForSpace("school")).toEqual({ sees: "unknown", model: "none chosen", shown: false });
     fs.mkdirSync(path.join(vaultRoot(), "spaces/school/.phaethon"), { recursive: true });
     fs.writeFileSync(path.join(vaultRoot(), "spaces/school/.phaethon/space.json"), JSON.stringify({ model: "anthropic:claude-opus-5-5" }));
     expect(sightForSpace("school")).toEqual({ sees: "yes", model: "claude-opus-5-5", shown: true });

@@ -85,12 +85,12 @@ describe("model", () => {
     seesPictures = false;
     completeReply = new Error("Phaethon couldn’t reach Anthropic.");
     await expect(m.complete("s", "u")).rejects.toBe("Phaethon couldn’t reach Anthropic.");
-    // No provider set up and no Claude Code to fall back on: the provider's reason.
+    // No provider set up and nothing else ready to fall back on: the provider's reason.
     completeReply = new Refusal(NO_MODEL);
-    await expect(new ApiModel("school", undefined, undefined, () => null).complete("s", "u")).rejects.toBe(NO_MODEL);
+    await expect(new ApiModel("school", undefined, undefined, async () => null).complete("s", "u")).rejects.toBe(NO_MODEL);
     // With a fallback, it is asked instead.
     const fallback = new Scripted(["from the CLI"]);
-    expect(await new ApiModel("school", undefined, undefined, () => fallback).complete("s", "u")).toBe("from the CLI");
+    expect(await new ApiModel("school", undefined, undefined, async () => fallback).complete("s", "u")).toBe("from the CLI");
     completeReply = { text: "{\"ok\":1}" };
   });
 

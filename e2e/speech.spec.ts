@@ -49,7 +49,7 @@ test("the desktop app refuses microphone access before the composer approves cap
   });
 });
 
-test("settings names each speech model, with which of the two it is and its download size", async () => {
+test("settings shows each speech model by name, label and download size", async () => {
   await withDesktop(() => {}, async (app) => {
     const page = await app.firstWindow();
     await page.getByRole("heading", { level: 1 }).or(page.getByRole("navigation")).first().waitFor();
@@ -66,6 +66,10 @@ test("settings names each speech model, with which of the two it is and its down
     const picker = page.getByRole("combobox", { name: "Speech model" });
     await expect(picker).toContainText("Whisper Small multilingual");
     await expect(picker).toContainText("Standard · 181 MB");
+    await picker.click();
+    await page.getByRole("option", { name: "Whisper Tiny multilingual Fast · 31 MB" }).click();
+    await expect(picker).toContainText("Whisper Tiny multilingual");
+    await expect(page.getByText("Downloads 31 MB the first time you record.")).toBeVisible();
     await picker.click();
     await page.getByRole("option", { name: "Whisper Large v3 Turbo Best · 547 MB" }).click();
     await expect(picker).toContainText("Whisper Large v3 Turbo");
